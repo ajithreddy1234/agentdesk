@@ -30,11 +30,12 @@ LAST = ["Reddy", "Sharma", "Iyer", "Patel", "Gupta", "Nair", "Rao", "Singh", "Me
 CITIES = ["Hyderabad", "Bengaluru", "Mumbai", "Delhi NCR", "Chennai", "Pune"]
 
 
-def seed(url: str | None = None, n_customers: int = 60, seed_value: int = 7) -> None:
+def seed(url: str | None = None, n_customers: int = 60, seed_value: int = 7, *, reset: bool = True) -> None:
     rng = random.Random(seed_value)
     now = settings.now()
     eng = get_engine(url)
-    Base.metadata.drop_all(eng)
+    if reset:
+        Base.metadata.drop_all(eng)
     Base.metadata.create_all(eng)
     S = session_factory(url)
     with S.begin() as s:
@@ -92,7 +93,9 @@ def seed_if_empty(url: str | None = None) -> None:
 
                 init_db(url)  # add tables/columns introduced by upgrades
                 return
-    seed(url)
+    from .db import init_db
+    init_db(url)
+    seed(url, reset=False)
 
 
 if __name__ == "__main__":

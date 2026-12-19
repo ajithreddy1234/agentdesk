@@ -8,7 +8,7 @@ from typing import Literal
 import httpx
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
-from pydantic import BaseModel, Field, conint
+from pydantic import BaseModel, ConfigDict, Field, conint
 
 from ..config import settings
 from ..memory import ALLOWED_KEYS, get_memory
@@ -46,7 +46,11 @@ def _err(e: OrderError) -> str:
     return json.dumps({"error": e.code, "message": e.message})
 
 
-class ListOrdersArgs(BaseModel):
+class ToolArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+
+class ListOrdersArgs(ToolArgs):
     status: Literal["placed", "out_for_delivery", "delivered", "cancelled"] | None = Field(None, description="Filter by status")
     limit: conint(ge=1, le=25) = 10
 
@@ -57,7 +61,7 @@ def list_orders(status: str | None = None, limit: int = 10, config: RunnableConf
     return _ok(client().list_orders(_cid(config), status, limit))
 
 
-class OrderIdArgs(BaseModel):
+class OrderIdArgs(ToolArgs):
     order_id: conint(ge=1) = Field(description="Order number, e.g. 1003")
 
 
@@ -83,14 +87,14 @@ def cancel_order(order_id: int, reason: str = "", config: RunnableConfig = None)
         return _err(e)
 
 
-class RefundItem(BaseModel):
+class RefundItem(ToolArgs):
     product_id: conint(ge=1)
     qty: conint(ge=1, le=50)
 
 
-class RefundArgs(BaseModel):
+class RefundArgs(ToolArgs):
     order_id: conint(ge=1)
-    items: list[RefundItem] = Field(min_length=1, description="Affected products and quantities from get_order_details")
+    items: list[RefundItem] = Field(min_length=1, max_length=50, description="Affected products and quantities from get_order_details")
     reason: Literal["damaged", "spoiled", "expired", "leaking", "wrong_item", "missing", "change_of_mind"]
     method: Literal["wallet", "original"] = Field("wallet", description="wallet (fast) or original payment method")
 
@@ -103,7 +107,7 @@ def request_refund(order_id: int, items: list, reason: str, method: str = "walle
     raise RuntimeError("request_refund is executed by the agent graph")
 
 
-class PolicyArgs(BaseModel):
+class PolicyArgs(ToolArgs):
     query: str = Field(min_length=3, max_length=300)
 
 
@@ -115,7 +119,7 @@ def search_policies(query: str) -> str:
     return _ok([{"policy": c.title, "section": c.section, "text": c.text} for c, _ in hits])
 
 
-class WebArgs(BaseModel):
+class WebArgs(ToolArgs):
     query: str = Field(min_length=3, max_length=200)
 
 
@@ -134,7 +138,7 @@ def web_search(query: str) -> str:
         return _ok({"error": "web_search_failed", "message": str(e)[:200]})
 
 
-class TicketArgs(BaseModel):
+class TicketArgs(ToolArgs):
     category: Literal["food_safety", "delivery", "payment", "account", "complaint", "other"]
     summary: str = Field(min_length=10, max_length=1000)
     order_id: conint(ge=1) | None = None
@@ -150,7 +154,7 @@ def escalate_to_human(category: str, summary: str, order_id: int | None = None, 
         return _err(e)
 
 
-class MemoryArgs(BaseModel):
+class MemoryArgs(ToolArgs):
     key: Literal[tuple(sorted(ALLOWED_KEYS))]  # type: ignore[valid-type]
     value: str = Field(min_length=1, max_length=200)
 

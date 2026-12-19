@@ -1,23 +1,20 @@
-# Deploying
+# Running AgentDesk safely
 
-The app ships as Docker Compose, so any Linux VM with Docker works (AWS EC2, GCP, DigitalOcean, a lab server).
+This repository is an interview and engineering prototype for synthetic grocery orders. Keep the built-in logins and sample customer directory on loopback. Treat every phone number and policy as fictional. No gateway, banking or fulfillment integration is present.
 
-## Single VM (e.g. AWS EC2 t3.small, Ubuntu 24.04)
+## Local services
 
-1. Open ports 22, 80 and 443 in the security group.
-2. Install Docker: `curl -fsSL https://get.docker.com | sh`, then `sudo usermod -aG docker $USER` and log in again.
-3. `git clone <this repo> && cd <repo> && cp .env.example .env`, then set `OPENROUTER_API_KEY` and replace every secret: `AUTH_SECRET`, `SERVICE_TOKEN`, `SUPERVISORS`, `DEMO_CUSTOMER_PASSWORD`.
-4. `docker compose up -d --build`. The app listens on port 8003.
-5. HTTPS with Caddy (automatic Let's Encrypt). Point a DNS name at the VM, then:
-   ```bash
-   sudo apt install -y caddy
-   echo 'your.domain.com { reverse_proxy localhost:8003 }' | sudo tee /etc/caddy/Caddyfile
-   sudo systemctl reload caddy
-   ```
-6. Updates: `git pull && docker compose up -d --build`. Data lives in named Docker volumes and survives rebuilds.
+- The default Compose project runs one API worker, PostgreSQL with pgvector, and Redis. The port mapping binds to 127.0.0.1. Use `AGENTDESK_PORT` for another host port, and `AGENTDESK_ENV_FILE` to supply a different env file.
+- The service client calls the same application's /svc routes over HTTP. The API worker uses synchronous handlers. Load-test before increasing concurrency. Exhausting the request thread pool with waiting loopback calls can prevent those internal calls from completing.
+- The app seeds synthetic data on an empty installation. The health endpoint reports model configuration only. Test actual chat, checkpoint recovery, service-token access and Redis before demonstrating the system.
+- `docker compose stop` preserves the named volumes. Restart with `docker compose up -d`. For disposable practice sessions use `python -m scripts.rehearse`.
+- A database upgrade adds nullable quote IDs to older approvals and refunds. A legacy pending approval without a verifiable quote should be reconciled manually. Never invent the missing ID.
+- Run the live evaluation as a separate CLI process. It temporarily changes process-local settings. Keep the generated result files private if you adapt it to external data.
 
-## Checklist
+## Before any real deployment
 
-- Never commit `.env`; it is git-ignored.
-- Back up the database volume (`docker compose exec db pg_dump ...`) if you keep real data.
-- `GET /health` reports whether the LLM key is configured; use it for uptime checks.
+Replace shared passwords, public demo listings and example service secrets. Use trusted account identity, scoped access, private service networking, a separate supervisor interface, auditable decisions, rate limits and redacted telemetry. Protect the docs and health surfaces appropriately. Review data access, retention and removal across checkpoint history, model providers, traces and Redis. Avoid sending customer identifiers to public search.
+
+Require explicit user confirmation of the proposed product, quantity, refund destination and cancellation. Enforce every advertised policy in the service or remove unsupported promises. Add integer or decimal accounting, an auditable payment ledger, provider-side idempotency, reconciliation and recovery for orphaned reservations. Plan migrations, tested backups, connection pooling, distributed thread serialization, per-operation deadlines and review-queue alerts.
+
+Validate case-level failures on representative conversations and calibrate an independent judge. Test concurrency and recovery under realistic load. Until then use the synthetic demo with a human operator.

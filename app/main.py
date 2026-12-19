@@ -10,10 +10,11 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import Lock
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from .agent import build_graph, langfuse_callbacks, llm_configured, make_checkpointer, make_llm
 from .auth import check_customer_login, check_supervisor_login, issue, require_customer, require_supervisor
@@ -21,10 +22,13 @@ from .config import settings
 from .db import Customer, init_db
 from .orders import OrderError, OrderService, RefundLine, quote_to_dict
 from .runtime import AgentRuntime, as_dict
+from .tools.definitions import RefundItem
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("agentdesk")
 state: dict = {}
+_startup_lock = Lock()
+DEMO = os.getenv("AGENT_MODE") == "demo"
 
 
 @asynccontextmanager
@@ -42,9 +46,14 @@ orders = OrderService()
 
 
 def runtime() -> AgentRuntime:
-    if "runtime" not in state:
+    with _startup_lock:
+        if "runtime" in state:
+            return state["runtime"]
         try:
-            state["runtime"] = AgentRuntime(build_graph(make_llm(), make_checkpointer()), langfuse_callbacks())
+            from .demo import DemoModel
+
+            model = DemoModel() if DEMO else make_llm()
+            state["runtime"] = AgentRuntime(build_graph(model, make_checkpointer()), [] if DEMO else langfuse_callbacks())
         except RuntimeError as e:  # no API key yet
             raise HTTPException(503, str(e)) from e
     return state["runtime"]
@@ -68,7 +77,7 @@ def _llm_errors(fn):
     except LookupError as e:
         raise HTTPException(404, str(e)) from e
     except OrderError as e:
-        raise HTTPException(409, {"code": e.code, "message": e.message}) from e
+        raise HTTPException(503 if e.code == "service_unavailable" else 409, {"code": e.code, "message": e.message}) from e
     except openai.AuthenticationError as e:
         raise HTTPException(502, "The LLM provider rejected OPENROUTER_API_KEY. Check the key in .env.") from e
     except openai.PermissionDeniedError as e:
@@ -80,17 +89,18 @@ def _llm_errors(fn):
 
 
 def service_auth(x_service_token: str = Header(...)):
-    if not hmac.compare_digest(x_service_token, os.getenv("SERVICE_TOKEN", "dev-token")):
+    if not hmac.compare_digest(x_service_token.encode(), os.getenv("SERVICE_TOKEN", "dev-token").encode()):
         raise HTTPException(401, "bad service token")
 
 
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-    thread_id: str | None = Field(None, max_length=64)
+    thread_id: str | None = Field(None, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
 
 
 class DecisionIn(BaseModel):
-    approved: bool
+    quote_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    approved: StrictBool
     note: str | None = Field(None, max_length=1000)
 
 
@@ -106,7 +116,15 @@ class SupervisorLogin(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": settings.llm_model, "llm_configured": llm_configured()}
+    return {"status": "ok", "model": "scripted rehearsal" if DEMO else settings.llm_model,
+            "demo": DEMO, "llm_configured": llm_configured()}
+
+
+@app.get("/demo/prompts")
+def demo_prompts(customer_id: int = Depends(require_customer)):
+    from .demo import CASES, GENERAL
+
+    return [q for cid, q, _ in CASES if cid == customer_id] + GENERAL if DEMO else []
 
 
 @app.post("/auth/customer")
@@ -134,6 +152,11 @@ def chat_history(thread_id: str, customer_id: int = Depends(require_customer)):
     return _llm_errors(lambda: runtime().history(thread_id, customer_id))
 
 
+@app.get("/chat/{thread_id}/review")
+def review_status(thread_id: str, customer_id: int = Depends(require_customer)):
+    return _llm_errors(lambda: runtime().review(thread_id, customer_id))
+
+
 @app.get("/approvals")
 def approvals(_: str = Depends(require_supervisor)):
     return approvals_runtime().pending_approvals()
@@ -141,7 +164,7 @@ def approvals(_: str = Depends(require_supervisor)):
 
 @app.post("/approvals/{thread_id}")
 def decide(thread_id: str, body: DecisionIn, reviewer: str = Depends(require_supervisor)):
-    return _llm_errors(lambda: as_dict(runtime().decide(thread_id, body.approved, reviewer, body.note)))
+    return _llm_errors(lambda: as_dict(runtime().decide(thread_id, body.approved, reviewer, body.note, body.quote_id)))
 
 
 @app.get("/demo/customers")
@@ -166,7 +189,7 @@ class CancelIn(BaseModel):
 
 
 class QuoteIn(BaseModel):
-    lines: list[dict]
+    lines: list[RefundItem] = Field(min_length=1, max_length=50)
     reason: str
     method: str = "wallet"
 
@@ -211,7 +234,7 @@ def svc_cancel(cid: int, oid: int, body: CancelIn):
 
 @app.post("/svc/customers/{cid}/orders/{oid}/refunds/quote", dependencies=[svc])
 def svc_quote(cid: int, oid: int, body: QuoteIn):
-    return _svc(lambda: quote_to_dict(orders.quote_refund(cid, oid, [RefundLine(**l) for l in body.lines], body.reason, body.method)))
+    return _svc(lambda: quote_to_dict(orders.quote_refund(cid, oid, [RefundLine(**l.model_dump()) for l in body.lines], body.reason, body.method)))
 
 
 @app.post("/svc/customers/{cid}/quotes/{qid}/request-approval", dependencies=[svc])
@@ -241,3 +264,8 @@ _UI = Path(__file__).parent / "static" / "index.html"
 @app.get("/")
 def ui():
     return FileResponse(_UI)
+
+
+@app.get("/learn")
+def learn():
+    return FileResponse(_UI.with_name("learn.html"))

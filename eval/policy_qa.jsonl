@@ -9,7 +9,7 @@
 {"q": "How can cash on delivery orders be refunded?", "doc": "01_returns_refunds", "ev": "Cash on delivery orders can only be refunded to the FreshCart Wallet or a bank account", "kw": ["wallet", "bank account"]}
 {"q": "Up to what refund value are complaints approved automatically?", "doc": "01_returns_refunds", "ev": "up to Rs 500 per order are approved automatically", "kw": ["500"]}
 {"q": "What happens to a third complaint within 30 days?", "doc": "01_returns_refunds", "ev": "a third complaint within 30 days, are reviewed by the support team within 24 hours", "kw": ["reviewed", "24 hours"]}
-{"q": "Above what amount must a human agent approve a refund?", "doc": "01_returns_refunds", "ev": "A human agent must approve every refund above Rs 2,000", "kw": ["2,000"]}
+{"q": "Above what amount must a human agent approve a refund?", "doc": "01_returns_refunds", "ev": "A human agent must approve every refund above Rs 500", "kw": ["500"]}
 {"q": "If only some units are damaged, what gets refunded?", "doc": "01_returns_refunds", "ev": "refunds only those units at the price paid, including any discount applied", "kw": ["units", "price paid"]}
 {"q": "When are delivery fees refunded?", "doc": "01_returns_refunds", "ev": "Delivery fees are refunded only when the whole order is cancelled by FreshCart", "kw": ["whole order"]}
 {"q": "How many approved refund complaints in 60 days get an account flagged?", "doc": "01_returns_refunds", "ev": "more than 5 approved refund complaints in a 60-day period", "kw": ["5"]}

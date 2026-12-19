@@ -1,0 +1,723 @@
+{
+  "questions": 100,
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "metrics": {
+    "dense": {
+      "hit@1": 85,
+      "hit@4": 98,
+      "mrr@4": 0.9067
+    },
+    "lexical": {
+      "hit@1": 73,
+      "hit@4": 96,
+      "mrr@4": 0.8233
+    },
+    "rrf": {
+      "hit@1": 90,
+      "hit@4": 97,
+      "mrr@4": 0.9317
+    }
+  },
+  "details": [
+    {
+      "question": "How long do I have to report spoiled milk?",
+      "evidence": "must be reported within 24 hours of delivery",
+      "dense": 3,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Do I need to physically return perishable items?",
+      "evidence": "Physical return of perishable items is not required",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is the return window for unopened packaged goods like rice or oil?",
+      "evidence": "can be returned within 7 days of delivery",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Can Final Sale items be returned?",
+      "evidence": "cannot be returned unless they arrive damaged or expired",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Is change of mind a valid reason for a return?",
+      "evidence": "Change of mind is accepted only for unopened non-perishable items",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How quickly are refunds credited to the FreshCart Wallet?",
+      "evidence": "credited to the FreshCart Wallet within 2 hours",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long does a UPI refund take?",
+      "evidence": "Refunds to UPI are completed within 2 business days",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long does a refund to a credit card take?",
+      "evidence": "credit or debit cards within 5 to 7 business days",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How can cash on delivery orders be refunded?",
+      "evidence": "Cash on delivery orders can only be refunded to the FreshCart Wallet or a bank account",
+      "dense": 1,
+      "lexical": 3,
+      "rrf": 1
+    },
+    {
+      "question": "Up to what refund value are complaints approved automatically?",
+      "evidence": "up to Rs 500 per order are approved automatically",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What happens to a third complaint within 30 days?",
+      "evidence": "a third complaint within 30 days, are reviewed by the support team within 24 hours",
+      "dense": 2,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Above what amount must a human agent approve a refund?",
+      "evidence": "A human agent must approve every refund above Rs 500",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "If only some units are damaged, what gets refunded?",
+      "evidence": "refunds only those units at the price paid, including any discount applied",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "When are delivery fees refunded?",
+      "evidence": "Delivery fees are refunded only when the whole order is cancelled by FreshCart",
+      "dense": 1,
+      "lexical": 4,
+      "rrf": 1
+    },
+    {
+      "question": "How many approved refund complaints in 60 days get an account flagged?",
+      "evidence": "more than 5 approved refund complaints in a 60-day period",
+      "dense": 1,
+      "lexical": 3,
+      "rrf": 1
+    },
+    {
+      "question": "What is the customer support phone number for complaints?",
+      "evidence": "calling 1800-123-4567 between 6 AM and 10 PM",
+      "dense": 1,
+      "lexical": null,
+      "rrf": null
+    },
+    {
+      "question": "Which version of the returns policy is this and when is it effective?",
+      "evidence": "Version 3.2, effective 1 April 2026",
+      "dense": 1,
+      "lexical": 3,
+      "rrf": 1
+    },
+    {
+      "question": "Whose return policy applies to marketplace partner items?",
+      "evidence": "Items sold by marketplace partners follow the partner's own policy",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "Is a missing item eligible for a refund?",
+      "evidence": "A refund is also accepted when an item was missing from the delivery",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Which cities does FreshCart deliver to?",
+      "evidence": "FreshCart delivers in Hyderabad, Bengaluru, Mumbai, Delhi NCR, Chennai and Pune",
+      "dense": 1,
+      "lexical": 3,
+      "rrf": 1
+    },
+    {
+      "question": "What are the morning slot delivery hours?",
+      "evidence": "delivered between 5 AM and 7:30 AM",
+      "dense": 1,
+      "lexical": 3,
+      "rrf": 1
+    },
+    {
+      "question": "By when must I place a morning slot order?",
+      "evidence": "They must be placed before 10 PM on the previous day",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "How fast is express delivery?",
+      "evidence": "arrives within 30 minutes in eligible pin codes",
+      "dense": 1,
+      "lexical": 4,
+      "rrf": 2
+    },
+    {
+      "question": "What hours is express delivery available?",
+      "evidence": "Express delivery is available from 8 AM to 9 PM",
+      "dense": 1,
+      "lexical": 3,
+      "rrf": 1
+    },
+    {
+      "question": "When do scheduled evening slots run?",
+      "evidence": "Scheduled evening slots run from 5 PM to 8 PM",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Is there a fee for morning slot delivery?",
+      "evidence": "Morning slot delivery is free for all orders",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "How much does express delivery cost for a small order?",
+      "evidence": "Express delivery costs Rs 25 for orders below Rs 199",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Above what order value is express delivery free?",
+      "evidence": "free for orders of Rs 199 or more",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is the small-cart fee for evening orders?",
+      "evidence": "A small-cart fee of Rs 15 applies to scheduled evening orders below Rs 99",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What compensation do I get if my morning delivery is late?",
+      "evidence": "the customer receives a Rs 50 wallet credit automatically",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What happens if an express order is more than 15 minutes late?",
+      "evidence": "If an express order arrives more than 15 minutes late, the delivery fee is refunded",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How many late-delivery credits can I get per month?",
+      "evidence": "at most 4 late-delivery credits per calendar month",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Will perishable items be left at my door if I'm not home?",
+      "evidence": "left at the door only when the customer has enabled \"Leave at door\"",
+      "dense": 3,
+      "lexical": 2,
+      "rrf": 3
+    },
+    {
+      "question": "Is a failed delivery caused by the customer refunded?",
+      "evidence": "A failed delivery caused by the customer is not refunded for perishable items",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Until when can I edit or cancel a morning order?",
+      "evidence": "can be edited or cancelled until 11 PM the night before delivery",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long do I have to cancel an express order for free?",
+      "evidence": "cancelled free of charge within 2 minutes of placing them",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "What is the cancellation fee for express orders?",
+      "evidence": "a cancellation fee of Rs 20 applies",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long can Vacation Mode pause deliveries?",
+      "evidence": "pause all deliveries for up to 30 days using Vacation Mode",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Do subscriptions restart after Vacation Mode ends?",
+      "evidence": "Subscriptions resume automatically on the end date",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Do Plus members pay for express delivery?",
+      "evidence": "FreshCart Plus members get free express delivery on every order",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How do I check if my pin code is serviceable?",
+      "evidence": "check whether their pin code is serviceable on the app home screen",
+      "dense": 2,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What frequencies are available for subscriptions?",
+      "evidence": "daily, alternate days, weekdays only, or a custom weekly pattern",
+      "dense": 2,
+      "lexical": 1,
+      "rrf": 2
+    },
+    {
+      "question": "How are subscriptions paid for?",
+      "evidence": "Subscriptions are paid from the FreshCart Wallet",
+      "dense": 2,
+      "lexical": 1,
+      "rrf": 2
+    },
+    {
+      "question": "When must the wallet have enough balance for the next subscription delivery?",
+      "evidence": "by 10 PM on the previous day",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What happens if my wallet balance is too low for a subscription delivery?",
+      "evidence": "the next delivery is skipped and the customer receives a reminder notification",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "After how many skipped deliveries is a subscription paused?",
+      "evidence": "After 3 consecutive skipped deliveries, the subscription is paused automatically",
+      "dense": 3,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Until when can I change my subscription quantity?",
+      "evidence": "Quantity, frequency and items can be changed until 10 PM on the previous day",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Am I charged for paused subscription days?",
+      "evidence": "Paused days are not charged",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long are subscription prices locked?",
+      "evidence": "Subscription prices are locked for 30 days from the start date",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How much notice is given before a subscription price increase?",
+      "evidence": "notified 7 days before any price increase",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What discount do subscribers get on milk and curd?",
+      "evidence": "Subscribers receive a 5% discount on milk and curd",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How much does FreshCart Plus cost per month?",
+      "evidence": "costs Rs 149 per month or Rs 1,199 per year",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is the annual price of FreshCart Plus?",
+      "evidence": "costs Rs 149 per month or Rs 1,199 per year",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "What cashback do Plus members get?",
+      "evidence": "an extra 5% cashback in the wallet on every order",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "What happens to Plus benefits when I cancel?",
+      "evidence": "benefits continue until the end of the paid period",
+      "dense": 2,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Can I get a refund on the Plus monthly fee?",
+      "evidence": "refundable only if cancelled within 48 hours of purchase and no benefit has been used",
+      "dense": 2,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "What happens to my wallet balance when I cancel a subscription?",
+      "evidence": "Any unused wallet balance stays in the wallet",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "Does FreshCart Plus renew automatically?",
+      "evidence": "The membership renews automatically and can be cancelled at any time",
+      "dense": 2,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Do Plus members get priority support?",
+      "evidence": "and priority customer support",
+      "dense": 3,
+      "lexical": 1,
+      "rrf": 2
+    },
+    {
+      "question": "Which payment methods does FreshCart accept?",
+      "evidence": "FreshCart accepts UPI, credit and debit cards, net banking, the FreshCart Wallet and cash on delivery",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is the maximum order value for cash on delivery?",
+      "evidence": "Cash on delivery is available only for orders up to Rs 2,000",
+      "dense": null,
+      "lexical": null,
+      "rrf": null
+    },
+    {
+      "question": "Can I pay for a subscription with cash on delivery?",
+      "evidence": "is not available for subscriptions",
+      "dense": 3,
+      "lexical": 4,
+      "rrf": 3
+    },
+    {
+      "question": "What are the two kinds of wallet balance?",
+      "evidence": "Cash balance comes from money the customer adds and from refunds",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Does wallet cash balance expire?",
+      "evidence": "Cash balance never expires",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "When does promotional balance expire?",
+      "evidence": "Promotional balance expires 90 days after it is credited",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How much of an order can be paid with promotional balance?",
+      "evidence": "At most 10% of an order's value can be paid with promotional balance",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is the maximum cash balance the wallet can hold?",
+      "evidence": "The maximum cash balance a wallet can hold is Rs 10,000",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What do I need to withdraw wallet cash to my bank?",
+      "evidence": "Customers with a completed KYC can withdraw cash balance",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long do wallet withdrawals take?",
+      "evidence": "Withdrawals are processed within 3 business days",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Can promotional balance be withdrawn?",
+      "evidence": "Promotional balance cannot be withdrawn",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "How many free withdrawals do I get per month?",
+      "evidence": "Withdrawals are free up to twice a month",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is the fee for extra withdrawals?",
+      "evidence": "a fee of Rs 10 applies per withdrawal",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Money was debited but my order wasn't placed. When do I get it back?",
+      "evidence": "refunded to the original payment method automatically within 48 hours",
+      "dense": 1,
+      "lexical": 3,
+      "rrf": 1
+    },
+    {
+      "question": "Can a failed payment be credited to my wallet instantly?",
+      "evidence": "Customers can also ask support to credit it to the wallet instantly instead",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What reward do I get for referring a friend?",
+      "evidence": "both customers receive Rs 100 promotional balance",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What must a referred friend's first order be worth?",
+      "evidence": "completes their first order of Rs 300 or more",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How many friends can I earn referral rewards for?",
+      "evidence": "earn referral rewards for at most 10 friends",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How much shelf life do dairy products have at delivery?",
+      "evidence": "delivered with at least 2 days of shelf life remaining",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What share of shelf life must packaged goods have left?",
+      "evidence": "at least one third of their total shelf life remaining",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "At what temperature is milk stored?",
+      "evidence": "Milk is stored at 4 degrees Celsius or below",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How is milk kept cold during delivery?",
+      "evidence": "travel in insulated crates with ice packs",
+      "dense": 2,
+      "lexical": null,
+      "rrf": 1
+    },
+    {
+      "question": "How long can a morning delivery route take?",
+      "evidence": "complete a morning route within 150 minutes of leaving the hub",
+      "dense": null,
+      "lexical": null,
+      "rrf": null
+    },
+    {
+      "question": "How far are partner farms from city hubs?",
+      "evidence": "partner farms within 150 km of each city hub",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is each milk batch tested for?",
+      "evidence": "tested for adulterants, antibiotics and fat content",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How can a milk problem be traced back to the farm?",
+      "evidence": "Batch numbers are printed on every pouch",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Can I get a replacement for spoiled milk?",
+      "evidence": "offers a free replacement in the next morning slot",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What is the food safety helpline number?",
+      "evidence": "share the food safety helpline: 1800-123-9999",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Can support agents give medical advice about food illness?",
+      "evidence": "Support agents must not offer medical advice",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Who handles complaints about illness linked to a product?",
+      "evidence": "escalated immediately to the Quality team",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How do I sign in to FreshCart?",
+      "evidence": "sign in with a one-time password sent to their registered mobile number",
+      "dense": 1,
+      "lexical": 2,
+      "rrf": 1
+    },
+    {
+      "question": "Will FreshCart support ever ask for my OTP?",
+      "evidence": "FreshCart support will never ask for the OTP, card number, CVV or UPI PIN",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How do I change my registered mobile number?",
+      "evidence": "after verifying an OTP on both the old and new numbers",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "If I change my address after 10 PM, when does it apply?",
+      "evidence": "changes to an address made after 10 PM apply from the delivery after next",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Does FreshCart store my full card number?",
+      "evidence": "Full card numbers are never stored by FreshCart; they are tokenised by the payment gateway",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long are invoice records kept?",
+      "evidence": "Order and invoice records are kept for 8 years",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "How long are support chat transcripts retained?",
+      "evidence": "Chat transcripts with support are kept for 1 year",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Is my location stored after delivery?",
+      "evidence": "is not stored after the order is completed",
+      "dense": 1,
+      "lexical": 4,
+      "rrf": 2
+    },
+    {
+      "question": "How long does account deletion take?",
+      "evidence": "Deletion is completed within 30 days",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "What happens to my promotional balance if I delete my account?",
+      "evidence": "Promotional balance is forfeited",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    },
+    {
+      "question": "Can a support agent see another customer's orders?",
+      "evidence": "must not reveal one customer's information to another customer",
+      "dense": 1,
+      "lexical": 1,
+      "rrf": 1
+    }
+  ]
+}

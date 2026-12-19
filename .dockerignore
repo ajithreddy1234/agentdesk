@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+*.db
+**/__pycache__
+.pytest_cache
+eval/results
+eval/scenarios.json
+.venv
+work/

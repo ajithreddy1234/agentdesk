@@ -36,8 +36,10 @@ class MemoryStore:
             raise ValueError(f"key must be one of {sorted(ALLOWED_KEYS)}")
         value = value.strip()[:MAX_VALUE_LEN]
         if self.r:
-            self.r.hset(f"agentdesk:mem:{customer_id}", key, value)
-            self.r.expire(f"agentdesk:mem:{customer_id}", 60 * 60 * 24 * 180)
+            with self.r.pipeline(transaction=True) as tx:
+                tx.hset(f"agentdesk:mem:{customer_id}", key, value)
+                tx.expire(f"agentdesk:mem:{customer_id}", 60 * 60 * 24 * 180)
+                tx.execute()
         else:
             with self._lock:
                 self._local.setdefault(customer_id, {})[key] = value

@@ -56,6 +56,7 @@ class OrderItem(Base):
 
 class Refund(Base):
     __tablename__ = "refunds"
+    quote_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
@@ -138,7 +139,8 @@ def init_db(url: str | None = None):
 
     eng = get_engine(url)
     Base.metadata.create_all(eng)
-    cols = {c["name"] for c in inspect(eng).get_columns("approvals")}
-    if "quote_id" not in cols:
-        with eng.begin() as c:
-            c.execute(text("ALTER TABLE approvals ADD COLUMN quote_id VARCHAR(32)"))
+    for table in ("approvals", "refunds"):
+        cols = {col["name"] for col in inspect(eng).get_columns(table)}
+        if "quote_id" not in cols:
+            with eng.begin() as c:
+                c.execute(text(f"ALTER TABLE {table} ADD COLUMN quote_id VARCHAR(32)"))

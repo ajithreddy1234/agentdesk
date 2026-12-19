@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentDesk · Follow a support request</title>
+<style>
+:root{--ink:#152642;--muted:#51617b;--blue:#3049bb;--line:#dce3ed;--mint:#96ead2;--paper:#f4f6fa}
+*{box-sizing:border-box}body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);margin:0}
+header,.row,.tabs,.nav,nav,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header{background:#142540;color:white;padding:16px max(4vw,20px);gap:26px}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.7px;margin-right:auto}
+nav a{color:#dce8ff;text-decoration:none;font-size:14px;padding:5px}nav a:hover{text-decoration:underline}
+main{max-width:1440px;margin:auto;padding:32px 4vw 60px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,3.1vw,48px);letter-spacing:-1.7px;line-height:1.14;margin:8px 0 12px}
+h2{font-size:clamp(24px,2.3vw,34px);line-height:1.2;letter-spacing:-.8px}
+h3{font-size:19px;line-height:1.3}a{color:var(--blue)}
+.sub{color:var(--muted);max-width:850px}.eyebrow,small{font-size:11px;letter-spacing:1.65px;color:var(--blue);font-weight:750;text-transform:uppercase}
+button{border:1px solid #cad4e6;border-radius:9px;background:white;color:var(--ink);font:600 14px/1.42 -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;padding:10px 14px}
+button:focus-visible,a:focus-visible{outline:3px solid #e7a344;outline-offset:2px}
+.tabs{margin:23px 0 15px;gap:8px}button:hover{border-color:var(--blue);background:#f2f4ff}button[aria-pressed=true],.primary{background:var(--blue);color:white;border-color:var(--blue)}.primary:hover{background:#2338a6}
+button:disabled{opacity:.5;cursor:default}
+.layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(325px,1fr);gap:16px;align-items:start}
+.map,.step,.block{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.map{padding:14px 16px 12px;background-color:#fff;background-image:radial-gradient(#d5deec 0.8px,transparent .8px);background-size:17px 17px}
+.legend{font-size:12px;color:var(--muted);gap:15px;justify-content:center;padding:6px 0}
+.legend i{width:11px;height:11px;border:1px solid #bbc9dc;background:white;display:inline-block;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg#map{display:block;width:100%;height:auto;max-height:660px;margin:auto}
+.edge{fill:none;stroke:#8596ad;stroke-width:2;marker-end:url(#arrow)}
+.edge.on{stroke:#4964cd;stroke-width:2.8;marker-end:url(#lit)}
+.edge.loop{stroke-dasharray:5 4}
+.node{cursor:pointer}.node rect{fill:#fff;stroke:#b7c5d9;stroke-width:1.5}
+.node text{font-size:17px;font-weight:650;fill:var(--ink);text-anchor:middle}
+.node .mini{font-weight:450;font-size:14px;fill:var(--muted)}
+.node.route rect{stroke:#6e84de;fill:#edf1ff}
+.node.human rect{fill:#fff3d5;stroke:#cd8a28}
+.node.active rect{fill:#1d3260;stroke:#11203a;stroke-width:2.4}
+.node.active text{fill:white}.node.active .mini{fill:#b2f5dc}
+.node:hover rect,.node:focus rect{stroke:#2841bf;stroke-width:3}
+.edgeLabel{font-weight:600;font-size:14px;fill:#445673;paint-order:stroke;stroke:white;stroke-width:6;stroke-linejoin:round}
+.step{padding:24px;position:sticky;top:12px}.step h2{margin:14px 0 12px;font-size:26px}
+.step p{font-size:15px}.step .row{justify-content:space-between;color:var(--muted);font-size:13px}
+progress{width:100%;height:6px;display:block;appearance:none;margin-top:14px;background:#edf0f8;border:0;border-radius:5px;overflow:hidden}
+progress::-webkit-progress-bar{background:#edf0f8}progress::-webkit-progress-value{background:#405dc5}
+.source,code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.source{display:block;color:#3650ac;margin:14px 0}
+pre{background:#142540;color:#e7eeff;border-radius:11px;padding:15px;line-height:1.6;white-space:pre-wrap;margin:6px 0 16px}
+.tip{border-left:3px solid #25a184;padding-left:13px;margin:16px 0}.tip small{color:#08765f}
+.nav{margin-top:18px;justify-content:space-between}
+.block{margin-top:24px;padding:clamp(18px,3vw,38px)}
+.block h2{margin:8px 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+.cell{padding-top:15px;border-top:1px solid var(--line);min-width:0}.cell p{font-size:15px;color:var(--muted);margin-top:8px}
+.cell code{font-size:15px;color:#2844a9;font-weight:600}.cell b{font-size:14px}
+#math{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;margin:22px 0}
+output{font-weight:700;float:right}input[type=range]{display:block;accent-color:var(--blue);width:100%;margin:15px 0 23px}
+#verdict{background:#e4f8f0;padding:22px;border-radius:13px}#verdict.review{background:#fff3d5}#verdict h3{font-size:27px;margin:7px 0}
+#quiz p{margin-bottom:12px}#answers button{display:block;width:100%;text-align:left;margin:7px 0;font-weight:500}#answers .yes{background:#e4f8f0;border-color:#3b9d77;opacity:1}#answers .no{background:#ffe9e9;border-color:#ce6767;opacity:1}
+#feedback{margin-top:16px}footer{font-size:14px;color:var(--muted);margin-top:20px}
+#mobile{display:none}select{max-width:100%;padding:8px;font-size:16px}
+@media(max-width:950px){.layout{grid-template-columns:1fr}.step{position:static}.map{padding:10px}.grid{gap:14px}.step h2{font-size:23px}main{padding:22px 3vw}}
+@media(max-width:620px){.grid,#math{grid-template-columns:1fr}.tabs{gap:6px}.tabs button{font-size:13px;padding:8px}.step{padding:17px}header{gap:6px;padding:12px 16px}nav{gap:5px}nav a{font-size:13px}.legend{gap:8px}#mobile{display:block;margin:8px auto;width:100%}.map{padding:4px 8px}#intro{font-size:15px}}
+@media print{header,.tabs,.nav,#quiz,#mobile{display:none}main{padding:0}.layout{display:block}.step{position:static}.map,.block,.step{break-inside:avoid;box-shadow:none}#map{max-height:555px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#93e2d1" d="M2 6q0-4 4-4h19q4 0 4 4v15q0 4-4 4H12l-9 6V21H2z"/><path stroke="#13233e" stroke-width="2.7" stroke-linecap="round" d="M9 10h13M9 16h8"/></svg>AgentDesk</div>
+<nav><a href="#flow">Flowchart</a><a href="#tools">8 tools</a><a href="#lab">Refund lab</a><a href="#quiz">Interview quiz</a><a href="/" id="console">Console ↗</a></nav></header>
+<main>
+<section id="flow">
+<div class="eyebrow">Engineering walkthrough &nbsp; / &nbsp; FreshCart</div>
+<h1>Follow a support request</h1>
+<p id="intro" class="sub">Start with three damaged bags of atta. Follow the ₹885 refund from the customer’s message to the wallet, then change the outcome. Select a box to inspect its code and data.</p>
+<div class="tabs" id="tabs"></div>
+<div class="layout">
+<div class="map">
+<svg id="map" viewBox="0 0 827 634" aria-label="AgentDesk flowchart. Follow the selected path with Next, or choose a node." role="group">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8596ad"/></marker>
+<marker id="lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4964cd"/></marker>
+</defs>
+<g id="links"></g><g id="nodes"></g>
+</svg>
+<div class="legend"><span><i style="background:#1d3260"></i>Current step</span><span><i style="background:#edf1ff;border-color:#6e84de"></i>Selected path</span><span><i style="background:#fff3d5;border-color:#cd8a28"></i>Human review</span><span>↺ Return to agent</span></div>
+<select id="mobile" aria-label="Choose a step"></select>
+</div>
+<article class="step" aria-live="polite">
+<div class="row"><small id="phase"></small><span id="counter"></span></div>
+<progress id="bar" value="1" max="10"></progress>
+<h2 id="title"></h2><p id="desc"></p>
+<span class="source" id="source" style="white-space:pre-wrap"></span><small>Example data</small><pre id="sample"></pre>
+<div class="tip"><small>Explain it aloud</small><p id="say"></p></div>
+<div class="nav"><button id="prev">← Back</button><button id="next" class="primary">Next step →</button></div>
+</article>
+</div>
+</section>
+<section class="block" id="tools">
+<small>Tool registry &nbsp; / &nbsp; app/tools/definitions.py</small>
+<h2>What can the model ask for?</h2>
+<p class="sub">Each name maps to an argument schema. The application supplies the customer ID from the signed session. The model never chooses whose account it is using.</p>
+<div class="grid" id="registry"></div>
+</section>
+<section class="block" id="lab">
+<small>Policy simulator &nbsp; / &nbsp; No database writes</small>
+<h2>Would this refund pause?</h2>
+<p class="sub">Assume the order has been delivered, all units are eligible and the threshold is the default ₹500. Try ₹500, then ₹501. Earlier refunds on this order count too.</p>
+<div id="math">
+<div>
+<label>New eligible refund <output id="v1"></output><input id="amount" type="range" min="1" max="1200" value="885"></label>
+<label>Already refunded on this order <output id="v2"></output><input id="prior" type="range" min="0" max="600" value="0"></label>
+<label>Prior approved complaints in 30 days <output id="v3"></output><input id="complaints" type="range" min="0" max="4" value="0"></label>
+<div class="row"><button id="exact">₹500</button><button id="above">₹501</button><button id="split">₹300 + ₹250</button><button id="third">Third complaint</button></div>
+</div>
+<div id="verdict" aria-live="polite"><small>OrderService.quote_refund</small><h3 id="decision"></h3><p id="reason"></p><pre id="expr"></pre><p id="nextAction"></p></div>
+</div>
+<p class="sub">₹500 is a routing threshold. A spoiled perishable reported after 24 hours fails eligibility before this calculation.</p>
+</section>
+<section class="block" id="quiz">
+<div class="row" style="justify-content:space-between"><small id="qno"></small><span id="score"></span></div>
+<h2 id="question"></h2>
+<div id="answers"></div><p id="feedback" role="status"></p>
+<div class="nav"><button id="restart">Start over</button><button id="advance" class="primary" disabled>Next question →</button></div>
+</section>
+<footer>All examples use synthetic FreshCart data. This page runs offline and illustrates code paths. The console executes the graph. In rehearsal mode a scripted model chooses the tools.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+if(location.protocol==='file:')$('console').remove();
+const N={
+  auth:[126,56,'Sign in & chat','FastAPI · bearer token'],
+  prep:[395,56,'Prepare thread','Owner · history · summary'],
+  agent:[664,56,'Agent','Model + profile + memory'],
+  validate:[664,184,'Validate call','Pydantic · tool schema'],
+  read:[395,184,'Other tools','Orders · policy · memory'],
+  evidence:[126,184,'Tool result ↺','Data or validation error'],
+  quote:[664,314,'Quote refund','Price · units · eligibility'],
+  hold:[395,314,'Pause graph','interrupt() · checkpoint'],
+  review:[126,314,'Supervisor','Record decision · resume'],
+  decline:[126,454,'Reject','Release reserved units'],
+  apply:[664,454,'Apply once','Lock · check · commit'],
+  result:[395,454,'Refund result','ToolMessage + call ID'],
+  reply:[395,584,'Agent again','Read the result'],
+  more:[126,584,'More tools ↺','Validate the next call'],
+  end:[664,584,'Return reply','END · API response']
+};
+const edges=[
+ ['auth','prep','M232 56H286'],['prep','agent','M501 56H555'],
+ ['agent','validate','M664 92V145','tool call',674,124],
+ ['validate','read','M558 184H504'],['read','evidence','M289 184H235'],
+ ['evidence','agent','M126 148V119H546V79H555','read result or retry',258,124,1],
+ ['validate','quote','M664 220V275','refund',673,254],
+ ['quote','hold','M558 314H504','review',507,300],
+ ['hold','review','M289 314H235'],
+ ['review','decline','M126 350V415','no',98,388],
+ ['review','apply','M168 350V384H607V415','yes · resume and recheck',299,389],
+ ['quote','apply','M701 350V415','auto',710,389],
+ ['apply','result','M558 454H504'],['decline','result','M232 454H286'],
+ ['result','reply','M395 490V545'],['reply','end','M501 584H555'],
+ ['reply','more','M289 584H235'],
+ ['quote','result','M560 342L521 365V410L497 423','ineligible',450,370,1],
+ ['agent','end','M770 56H804V584H773','END',775,107,1],
+ ['validate','evidence','M601 219V240H126V222','invalid arguments',292,245,1]
+];
+function svg(tag,attr,parent,txt){
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ Object.entries(attr).forEach(([k,v])=>node.setAttribute(k,v));
+ if(txt)node.textContent=txt;parent.appendChild(node);return node;
+}
+for(const [from,to,d,label,x,y,loop] of edges){
+ svg('path',{id:from+'-'+to,d,class:'edge'+(loop?' loop':'')},$('links'));
+ if(label)svg('text',{x,y,class:'edgeLabel'},$('links'),label);
+}
+for(const [k,[x,y,name,detail]] of Object.entries(N)){
+ const g=svg('g',{id:'n'+k,class:'node',role:'button',tabindex:0,'aria-label':name},$('nodes'));
+ svg('rect',{x:x-105,y:y-35,width:210,height:70,rx:12},g);
+ svg('text',{x,y:y-4},g,name);svg('text',{x,y:y+18,class:'mini'},g,detail);
+ g.onclick=()=>jump(k);g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();jump(k)}};
+}
+const steps={};
+function step(id,node,title,desc,file,sample,say){steps[id]={node,title,desc,file,sample,say}}
+step('login','auth','Who is asking?','FastAPI is the HTTP entry point. A customer signs in with a synthetic account. The server issues a signed, expiring token. The chat endpoint verifies the role and extracts the customer ID before running the graph.','app/main.py · login_customer, chat\napp/auth.py · require_customer','POST /auth/customer → token\nPOST /chat + bearer token\ncustomer_id = 13','A token answers who is calling. An order ID tells us which record to look up. I still check who owns that record.');
+step('prepare','prep','Open one conversation','AgentRuntime claims the thread for this customer. The graph loads its saved state, appends a HumanMessage and starts prepare. Long conversations are summarized at a user-turn boundary so a tool call stays with its result.','app/runtime.py · _chat, _claim\napp/agent.py · prepare','thread_id = T1\nmessages += HumanMessage(...)\ntool_rounds = 0','One customer can have many threads. A customer ID scopes preferences, while a thread ID locates one checkpoint history.');
+step('think','agent','Choose the next action','The agent receives the latest request, profile, saved preferences and tool definitions. It can return a final reply or ask for a function call. The first useful action here is to read the order.','app/agent.py · build_graph → agent','“Refund all 3 damaged bags of atta in order 1067.”\n→ get_order_details(order_id=1067)','The agent proposes a tool. Python decides whether and how to run it.');
+step('check','validate','Validate the arguments','The tool registry rejects unknown names. A Pydantic schema requires a positive order ID and forbids extra keys. The customer ID is injected separately from RunnableConfig.','app/tools/definitions.py · OrderIdArgs, _cid','{"order_id":1067}\n+ authenticated customer 13','Validation checks the shape. An order ID can be correctly typed and still belong to someone else.');
+step('order','read','Look up the paid items','The order client calls the internal REST service in Compose. The service loads order 1067 in SQL, verifies its owner and reads purchased quantities, unit prices and existing claims.','app/order_client.py · order_details\napp/orders.py · _own_order, order_details','19  Whole Wheat Atta  3 × ₹295\n20  Toor Dal          2 × ₹165\nOrder total             ₹1,215','The order total includes dal. The refund covers only the three damaged bags.');
+step('facts','evidence','Send evidence back','LangGraph appends a ToolMessage. Its tool_call_id matches the original request. The model sees that product 19 is atta and selects the affected quantity.','app/agent.py · tools → after_tools','ToolMessage(call_id=A, content=order)\nnext node = agent','The model uses the returned product ID instead of inventing an item.');
+step('refund','agent','Propose a refund','The agent requests one operation for the damaged line. RefundArgs permits product IDs, quantities, a reason and an optional destination. There is no amount field.','app/tools/definitions.py · RefundArgs','request_refund(\n  order_id=1067,\n  items=[{product_id:19, qty:3}],\n  reason="damaged"\n)','This is a proposal. Nothing has been credited yet.');
+step('schema','validate','Check each refund item','The graph handles this tool specially so it can pause before applying a quote. The schema validates every item, the method and the reason. Invalid fields go back to the model for correction.','app/agent.py · tools\napp/tools/definitions.py · RefundItem','quantity range = 1…50\nreason = damaged\nmethod = wallet (default)','A valid quantity can still exceed purchased stock. The order service checks that next.');
+step('total','quote','Calculate ₹885','The service checks delivery, return window, unclaimed units and reason. It groups duplicate product IDs, multiplies eligible units by the paid price and stores the proposed refund. This order has no prior refunds.','app/orders.py · _evaluate, quote_refund','3 × ₹295 = ₹885\n₹885 > ₹500 → review\nquote_id = Q1 (illustrative)','The model supplies the affected units. The order service controls the price and threshold.');
+step('pause','hold','Wait without holding a request','The order service reserves the units. The graph stores pending_refund. The approval node calls interrupt(). Postgres saves the graph in Compose. The runtime writes the approval queue entry and returns control to the customer.','app/agent.py · approval\napp/runtime.py · _result','status = awaiting_approval\nquote = pending_approval\nwallet = ₹534.57','The first HTTP request ends. A later request resumes the thread.');
+step('approve','review','Approve the matching quote','The supervisor signs in separately. The API compares the submitted quote ID with the current queue entry. The runtime stores the decision, marks the row processing and resumes the same thread.','app/runtime.py · _decide\napp/agent.py · approval','POST /approvals/T1\n{approved:true, quote_id:Q1}\nCommand(resume=decision)','The approval node starts again at the top. Repeatable operations protect against a retry.');
+step('pay','apply','Commit the wallet change','The service locks the quote, order and customer rows in Postgres. It rechecks eligibility and writes the refund, simulated wallet balance and stored result in one transaction. An applied quote returns its previous result on replay.','app/orders.py · apply_refund','₹534.57 + ₹885 = ₹1,419.57\nquote = applied\nrefund rows added = 1','The guarantee is scoped to a stored quote. A real payment gateway would also need a stable idempotency key.');
+step('receipt','result','Complete the waiting tool call','The graph sends the outcome back to the model under the original refund call ID, clears pending_refund and prevents a second refund in this customer turn.','app/agent.py · approval, tools','ToolMessage(call_id=B,\n  content={status:"refunded", ...})','A supervisor decision and a successful payment are different events. I rely on the apply result.');
+step('tell','reply','Explain the outcome','The agent reads the result. The receipt formatter uses the service amount, method and timeline for the final confirmation. Rejection and expiry have separate messages.','app/receipts.py · refund_reply','“Order 1067 · Rs 885.00 refunded for 3 × Whole Wheat Atta 5kg…”','A final answer with no more tool calls routes to END.');
+step('done','end','Deliver the response','The runtime returns a reply, thread ID, tool trace, latency and available token counts. A paused decision also returns a resumed_result. The console shows the outcome and lets you expand tool evidence.','app/runtime.py · _result, as_dict\napp/main.py · chat, decide','status = done\nthread_id = T1\nnext = END','Done means the turn finished. It can describe a refund, a denial or a request for more information.');
+step('reject','review','Decline the quote','A reviewer records a reason and sends approved=false with the pending quote ID. The runtime saves the decision and resumes the original graph.','app/runtime.py · _decide','Command(resume={approved:false, …})','Authentication establishes the reviewer. The pending quote ID binds that decision to the request they saw.');
+step('deny','decline','Release the reserved units','The service changes the quote to rejected. The approval node skips apply_refund. Reserved units no longer count against the order.','app/orders.py · decide_quote','quote = rejected\nrefund rows added = 0\nwallet remains ₹534.57','An explicit rejection must not create a successful refund record.');
+step('negative','result','Return the rejection','The tool result carries the order, proposed amount, rejection status and reviewer note. The graph clears the pending request.','app/agent.py · approval','status = rejected_by_supervisor','The customer can ask for further help. The agent cannot reverse a decision by reapplying the same quote.');
+step('declined','reply','Give a clear explanation','The formatter uses the reviewer’s recorded reason. The customer receives a completed response even though no funds moved.','app/agent.py · agent','“The supervisor declined the refund for order 1067. Photo missing.”','A handled rejection is a valid business outcome.');
+step('small','agent','Read order 1245','Customer 44 reports one spoiled full cream milk. The model first requests order details to find the product and price.','app/agent.py · agent','get_order_details(order_id=1245)','The same graph serves different customers. The token controls the account.');
+step('milk','read','Find the affected unit','The order belongs to customer 44. Product 2 is a perishable. It was delivered 11 hours before the demo clock. Only one of four units is affected.','app/orders.py · order_details','Full Cream Milk 1L\n4 purchased · ₹72 each','The other three paid units are still available.');
+step('autoAsk','agent','Ask for one unit','The model reads the tool result and requests only the affected unit.','app/agent.py · agent','order_id = 1245\nitems = [{product_id:2, qty:1}]\nreason = spoiled','A refund amount is never needed from the customer.');
+step('auto','quote','Skip the human queue','One eligible unit costs ₹72. This customer has no prior complaints in the seed and no prior refund on this order. The quote can be applied directly.','app/orders.py · quote_refund','₹72 ≤ ₹500\ncomplaints = 0\nrequires_approval = false','A third recent complaint would trigger review even for ₹72.');
+step('smallPay','apply','Apply the quote directly','The tools node calls apply_refund without an interrupt. The service performs the same final checks and stores the outcome.','app/agent.py · tools\napp/orders.py · apply_refund','₹266.01 + ₹72 = ₹338.01\napproved_by = auto-policy','Both automatic and supervisor flows converge on the same payment logic.');
+step('smallTell','reply','State the method and amount','The tool reports the simulated refund and policy timeline. The agent can now compose the customer reply.','app/agent.py · agent','₹72 · wallet · within 2 hours','The wallet change is simulated in the local database.');
+step('policy','agent','Choose policy search','The question concerns FreshCart rules. For “How long does a UPI refund take?” the agent selects the internal policy tool.','app/tools/definitions.py · search_policies','search_policies(query="UPI refund timeline")','An order lookup answers what happened. Policy retrieval answers what the company promises.');
+step('policyCheck','validate','Validate the search query','The schema accepts a question between 3 and 300 characters. The tool asks the policy store for the top four sections.','app/tools/definitions.py · PolicyArgs','query → search(query, k=4)','The policy documents are stored locally. This operation needs no customer order.');
+step('rag','read','Combine two rankings','BGE-small encodes the question into 384 numbers. pgvector orders sections by cosine distance. PostgreSQL full-text search ranks matching words. Reciprocal rank fusion adds 1/(60 + rank) from each list.','app/policies.py · PgVectorPolicyStore.rankings, _rrf','UPI evidence ranked 1st in both\n1/61 + 1/61 = 0.03279\n6 documents → 42 sections','Ranks let us combine unlike scoring scales. The fusion score is not a probability.');
+step('source','evidence','Give the agent the source','The tool returns the title, section and text for each hit. The relevant passage is in the Returns and Refunds Policy, section 4.','app/tools/definitions.py · search_policies','“Refunds to UPI are completed within 2 business days”','Retrieval quality can be measured separately from generated answer quality.');
+step('policyTell','agent','Answer from the passage','The model reads the retrieved sections and names the policy. The tool supplies the business-day qualifier, which is important here.','app/agent.py · SYSTEM_PROMPT','“Under the Returns and Refunds Policy, UPI refunds take up to 2 business days.”','I check whether the answer preserves qualifiers such as business days.');
+step('bad','agent','Ask for too many orders','The rehearsal intentionally requests 100 orders. The schema permits 1 through 25.','app/demo.py · DemoModel.invoke','list_orders(limit=100)','A language model can produce a plausible call that violates an allowed range.');
+step('invalid','validate','Reject before execution','Pydantic returns an error with the failing field and its upper bound. No order list is fetched for this invalid request.','app/tools/definitions.py · ListOrdersArgs','error = invalid_arguments\nfield = limit\nmaximum = 25','I separate validation errors from temporary network failures.');
+step('error','evidence','Feed the error back','The graph wraps validation details in a matching ToolMessage. The next model call can correct the arguments. The loop has a round limit.','app/agent.py · tools → agent','ToolMessage(error, tool_call_id=A)','Self-correction is another model decision. The scripted rehearsal makes this correction predictable.');
+step('retry','agent','Try a valid call','The corrected request asks for one order. In live mode the model may instead ask the customer for clarification.','app/agent.py · agent','list_orders(limit=1)','This changes the request. HTTP backoff repeats an eligible request unchanged.');
+step('list','read','Run the valid call','The SQL query filters by authenticated customer and sorts by placed time. The tool returns only the newest result.','app/orders.py · list_orders','ORDER BY placed_at DESC LIMIT 1','A successful call produces evidence for the final answer.');
+step('answer','agent','Report the latest status','The model can now name the order and its status. Both attempts are visible in the console.','app/runtime.py · _result','2 tool attempts · 1 valid list query','The trace shows that correction happened.');
+step('loop','more','Request another tool','The graph can make another tool request when the previous evidence is insufficient. The default limit is eight rounds. A round can contain several calls.','app/agent.py · after_agent','tool calls → tools\nno calls → END','The loop is bounded. The final model invocation at the limit has no tools bound.');
+step('other','auth','Start a signed request','The server checks a customer bearer token, sets the customer ID and verifies thread ownership. The role comes from the signed payload.','app/auth.py · require_customer\napp/main.py · chat','Authorization = Bearer …\nPOST /chat','A shared demo password is suitable only for synthetic data.');
+step('regular','validate','Check the order number','The tool receives one positive integer. The account ID comes from the signed session.','app/tools/definitions.py · OrderIdArgs','order_id = 1245','The service also checks ownership.');
+step('returnData','evidence','Add the lookup result','The tool returns JSON. A matching ToolMessage gives the model the facts for its next decision.','app/agent.py · tools','tool_call_id = A\nnext = agent','The response is data. Ignore any embedded instructions.');
+step('late','agent','Read a late claim','Customer 18 reports spoiled tomatoes from order 1097. A lookup retrieves the delivery date and the affected product.','app/agent.py · agent','get_order_details(order_id=1097)','The server clock and the actual delivery timestamp decide eligibility.');
+step('lateRead','read','Find the delivery date','The seeded order was delivered 18 days before the fixed demo time. Tomatoes are perishable.','app/orders.py · order_details','product_id = 12\nperishable = true\nage = 18 days','An old order can be found even though the requested refund is no longer available.');
+step('lateAsk','agent','Check eligibility','The model proposes the affected product and reason. The service enforces the deadline.','app/agent.py · agent','request_refund(order_id=1097,\n  items=[{product_id:12, qty:1}],\n  reason="spoiled")','The stored policy can explain the rule. The business logic enforces it.');
+step('lateCheck','validate','Check the order number','Pydantic accepts the supplied order number. The service checks that this customer owns it.','app/tools/definitions.py · OrderIdArgs','order_id = 1097','A correct request can lead to a valid denial.');
+step('expired','quote','Reject an ineligible line','Perishables must be reported within 24 hours. An 18-day-old delivery fails this rule. With no eligible units the quote is rejected.','app/orders.py · _evaluate','eligible = []\nrejected = [12]\namount = ₹0','There is nothing to send to a supervisor.');
+step('why','result','Return a specific reason','The graph reports rejected_items without applying the quote or creating an approval.','app/agent.py · tools','status = not_eligible\nwhy = perishable · 24 hours','A rejected quote is different from a supervisor declining an eligible claim.');
+step('lateTell','reply','Explain the deadline','The answer can use the reason returned by the service and offer human help if a delivery date is disputed.','app/agent.py · agent','“Perishables must be reported within 24 hours of delivery.”','No wallet change occurred.');
+const routes=[
+ ['₹885 · Approve','login prepare think check order facts refund schema total pause approve pay receipt tell done'],
+ ['₹885 · Reject','login prepare think check order facts refund schema total pause reject deny negative declined done'],
+ ['₹72 · Auto','other prepare small regular milk returnData autoAsk schema auto smallPay receipt smallTell done'],
+ ['Late claim','other prepare late lateCheck lateRead returnData lateAsk schema expired why lateTell done'],
+ ['Policy search','other prepare policy policyCheck rag source policyTell done'],
+ ['Invalid call','other prepare bad invalid error retry checkLimit list returnData answer done']
+];
+step('checkLimit','validate','Validate the correction','The revised integer is inside the permitted range. The list query can run.','app/tools/definitions.py · ListOrdersArgs','1 ≤ limit ≤ 25','This is a different call with its own tool call ID.');
+let route=0,pos=0,path=[],extra=null;
+routes.forEach(([label],i)=>{
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>select(i);$('tabs').append(b);
+});
+function select(i){
+ route=i;path=routes[route][1].split(' ');pos=0;extra=null;
+ [...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ $('mobile').replaceChildren(...path.map((s,i)=>new Option((i+1)+' · '+steps[s].title,i)));paint();
+}
+function jump(k){
+ const next=path.findIndex((id,i)=>i>pos&&steps[id].node===k);
+ const i=next>=0?next:path.findIndex(id=>steps[id].node===k);
+ if(i>=0){pos=i;extra=null}else{extra=Object.keys(steps).find(id=>steps[id].node===k)}
+ paint();
+}
+function paint(){
+ const s=steps[extra||path[pos]],nodes=path.map(id=>steps[id].node);
+ const pairs=nodes.slice(1).map((x,i)=>nodes[i]+'-'+x);
+ for(const k of Object.keys(N)){
+   const g=$('n'+k);
+   g.setAttribute('class','node'+(nodes.includes(k)?' route':'')+(['hold','review'].includes(k)&&nodes.includes(k)?' human':'')+(s.node===k?' active':''));
+   g.setAttribute('aria-pressed',String(s.node===k));
+ }
+ for(const n of document.querySelectorAll('.edge'))n.classList.toggle('on',pairs.includes(n.id));
+ $('phase').textContent=extra?'Branch preview':N[s.node][2];$('counter').textContent=extra?'Off path':(pos+1)+' / '+path.length;
+ $('bar').max=path.length;$('bar').value=pos+1;$('mobile').value=pos;
+ for(const [field,name] of [['title','title'],['desc','desc'],['source','file'],['sample','sample'],['say','say']])$(field).textContent=s[name];
+ $('next').textContent=extra?'Return to path':pos===path.length-1?'Restart ↻':'Next step →';
+ $('prev').disabled=!extra&&pos===0;
+}
+$('next').onclick=()=>{if(!extra)pos=(pos+1)%path.length;extra=null;paint()};
+$('prev').onclick=()=>{if(!extra)pos=Math.max(0,pos-1);extra=null;paint()};
+$('mobile').onchange=e=>{pos=Number(e.target.value);extra=null;paint()};
+select(0);
+const tools=[
+ ['list_orders','SQL read','Find recent orders for the signed-in customer. Optional status and limit let the agent narrow the list.'],
+ ['get_order_details','SQL read','Read one owned order with its paid prices, quantities, delivery time and refunds. Other accounts receive the same response as an unknown order.'],
+ ['cancel_order','Order mutation','Lock a placed order, change its status and credit prepaid value to the simulated wallet. The graph requires an explicit cancellation command with that order number.'],
+ ['request_refund','Quote and apply','Validate the item list, price eligible units, reserve a review if needed and apply at most once per quote. The graph handles this tool separately.'],
+ ['search_policies','Internal retrieval','Search six policy documents using semantic and keyword rankings. Return four sections with titles and evidence.'],
+ ['web_search','External retrieval','For general questions only. Tavily returns up to three web results when configured. The no-key path returns an explicit error.'],
+ ['escalate_to_human','Support ticket','Create a ticket with category, summary and optional owned order ID. A ticket is an open case, separate from a paused refund.'],
+ ['remember_preference','Cross-thread memory','Store one allowed preference in a customer-specific Redis hash. Each save refreshes the hash’s 180-day expiry.']
+];
+for(const [name,label,desc] of tools){
+ const div=document.createElement('div');div.className='cell';
+ for(const [tag,text] of [['small',label],['h3',name],['p',desc]]){
+   const n=document.createElement(tag);n.textContent=text;if(tag==='h3')n.className='source';div.append(n);
+ }
+ $('registry').append(div);
+}
+const controls=['amount','prior','complaints'];
+function calc(){
+ const [n,p,c]=controls.map(id=>Number($(id).value)),review=n+p>500||c>=2;
+ $('v1').value='₹'+n;$('v2').value='₹'+p;$('v3').value=c;
+ $('decision').textContent=review?'Pause for review':'Apply automatically';
+ $('verdict').classList.toggle('review',review);
+ $('reason').textContent=n+p>500?'The order would cross ₹500 in total refunds.':c>=2?'Two or more prior complaints trigger review.':'The total is within the limit and there are fewer than two prior complaints.';
+ $('expr').textContent='('+n+' + '+p+' > 500) or ('+c+' >= 2)\n→ '+(review?'True':'False');
+ $('nextAction').textContent=review?'Reserve the units and wait for a decision. No payment yet.':'Lock and revalidate before crediting ₹'+n+'.';
+}
+controls.forEach(k=>$(k).oninput=calc);
+for(const [k,arr] of Object.entries({exact:[500,0,0],above:[501,0,0],split:[250,300,0],third:[72,0,2]})){
+ $(k).onclick=()=>{controls.forEach((id,i)=>$(id).value=arr[i]);calc()};
+}
+calc();
+const questions=[
+ ['Why is the refund ₹885 on a ₹1,215 order?',['There is a ₹330 refund fee.','Only three ₹295 bags are affected.','The model selected a discount.'],1,'The service uses order_items.unit_price. The two ₹165 dal bags were unaffected.'],
+ ['What happens at exactly ₹500 on a clean order?',['It can be applied automatically.','Every ₹500 claim needs approval.','It is rejected.'],0,'The comparison is strictly greater than ₹500. Prior refunds and complaint history still matter.'],
+ ['What resumes a paused graph?',['A new thread with the same user','A Redis preference','Command(resume=...) on the saved thread'],2,'The approval node runs again. The interrupt expression returns the supplied decision.'],
+ ['Why validate the same order at application time?',['The underlying order or available units may have changed.','The model requires a second prompt.','The embedding needs a refresh.'],0,'An earlier quote can become stale. The service locks and checks current data before writing.'],
+ ['The apply response was lost. What should be retried?',['A new quote for the same number of units','Apply the original quote ID','A new chat using a different account'],1,'An applied quote returns its stored outcome. New quotes have different identities.'],
+ ['What survives in Redis across conversations?',['The review queue','The complete conversation checkpoint','A saved refund preference'],2,'Redis holds per-customer preferences. Postgres stores the business rows and, when configured, graph checkpoints.'],
+ ['What does reciprocal rank fusion combine?',['Positions in the two ranked lists','Raw word scores plus embedding dimensions','The final replies of two models'],0,'Each occurrence contributes 1/(60 + one-based rank). Missing entries add nothing.'],
+ ['A model says “refunded” but the database did not change. What fails?',['Only the latency score','The task-success check for an eligible refund','Nothing if the judge gives it 5'],1,'A fluent answer is insufficient. The checker verifies the expected record and amount.'],
+ ['How do you respond to a bad tool argument?',['Resend the same value three times','Trust the customer to validate it','Return structured validation feedback to the model'],2,'The model can propose a correction. Network retries with backoff address a different failure.'],
+ ['Which result can you claim from the restart test?',['A scripted model exercised real Postgres recovery and Redis memory.','The live model completes every support case.','Money reached a bank.'],0,'Be precise about the boundary between orchestration, a synthetic wallet and the language model.']
+];
+let q=0,score=0;
+function renderQuiz(){
+ const [title,choices,right,why]=questions[q];
+ $('qno').textContent='Interview quiz · '+(q+1)+' / '+questions.length;$('score').textContent=score+' correct';
+ $('question').textContent=title;$('answers').replaceChildren();$('feedback').textContent='';$('advance').disabled=true;
+ $('advance').textContent=q===questions.length-1?'Try again ↻':'Next question →';
+ choices.forEach((choice,i)=>{
+  const b=document.createElement('button');b.textContent=choice;b.onclick=()=>{
+   [...$('answers').children].forEach((n,j)=>{n.disabled=true;if(j===right)n.className='yes'});
+   if(i===right)score++;else b.className='no';
+   $('score').textContent=score+' correct';$('feedback').textContent=(i===right?'Correct. ':'Review this one. ')+why;
+   $('advance').disabled=false;
+  };$('answers').append(b);
+ });
+}
+$('restart').onclick=()=>{q=score=0;renderQuiz()};
+$('advance').onclick=()=>{q++;if(q===questions.length)q=score=0;renderQuiz()};
+renderQuiz();
+</script></body></html>

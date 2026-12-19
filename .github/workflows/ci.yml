@@ -12,6 +12,14 @@ jobs:
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
       - name: Unit + graph tests (scripted LLM, no key needed)
         run: pytest -q
+      - name: Verify durable review and Redis across an API restart
+        env: {EMBEDDING_BACKEND: hash}
+        run: |
+          docker compose -p agentdesk_verify -f compose.verify.yml up -d --wait
+          python -m scripts.check_stack
+      - name: Stop temporary verification services
+        if: always()
+        run: docker compose -p agentdesk_verify -f compose.verify.yml down
       - name: Agent eval (120 scenarios) on every PR when the key is configured
         if: ${{ env.OPENROUTER_API_KEY != '' }}
         env: {EMBEDDING_BACKEND: hash}

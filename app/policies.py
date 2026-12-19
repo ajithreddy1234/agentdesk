@@ -69,7 +69,8 @@ class STEmbedder:
         from sentence_transformers import SentenceTransformer
 
         self.model = SentenceTransformer(name)
-        self.dim = self.model.get_sentence_embedding_dimension()
+        self.dim = (self.model.get_embedding_dimension() if hasattr(self.model, "get_embedding_dimension")
+                    else self.model.get_sentence_embedding_dimension())
         self.prefix = "Represent this sentence for searching relevant passages: " if "bge" in name.lower() else ""
 
     def embed(self, texts, is_query=False):
@@ -112,7 +113,8 @@ class MemoryPolicyStore:
     def search(self, query: str, k: int = 4) -> list[tuple[PolicyChunk, float]]:
         q = self.emb.embed([query], is_query=True)[0]
         dense = np.argsort(-(self.vecs @ q))[:20]
-        lex = np.argsort(-self.bm25.get_scores(_tok(query)))[:20]
+        scores = self.bm25.get_scores(_tok(query))
+        lex = [i for i in np.argsort(-scores)[:20] if scores[i] > 0]
         fused = _rrf([self.chunks[i].id for i in dense], [self.chunks[i].id for i in lex])[:k]
         return [(self.by_id[cid], s) for cid, s in fused]
 
@@ -144,20 +146,25 @@ class PgVectorPolicyStore:
                           {"id": ch.id, "doc": ch.doc, "title": ch.title, "section": ch.section, "body": ch.text,
                            "emb": json.dumps(v.tolist())})
 
-    def search(self, query: str, k: int = 4) -> list[tuple[PolicyChunk, float]]:
+    def rankings(self, query: str):
+        """Return both component rankings for evaluation and the production search path."""
         from sqlalchemy import text
 
         q = json.dumps(self.emb.embed([query], is_query=True)[0].tolist())
         with self.engine.connect() as c:
             dense = c.execute(text("SELECT id, doc, title, section, body FROM policy_chunks "
-                                   "ORDER BY embedding <=> CAST(:q AS vector) LIMIT 20"), {"q": q}).fetchall()
+                                   "ORDER BY embedding <=> CAST(:q AS vector), id LIMIT 20"), {"q": q}).fetchall()
             # OR the question's words (websearch_to_tsquery would require all of them) and let ts_rank order them
             terms = " | ".join(t for t in _tok(query) if len(t) > 1) or "''"
             lex = c.execute(text("SELECT id, doc, title, section, body FROM policy_chunks, "
                                  "to_tsquery('english', :q) query WHERE tsv @@ query "
-                                 "ORDER BY ts_rank_cd(tsv, query) DESC LIMIT 20"), {"q": terms}).fetchall()
+                                 "ORDER BY ts_rank_cd(tsv, query) DESC, id LIMIT 20"), {"q": terms}).fetchall()
         rows = {r.id: PolicyChunk(r.id, r.doc, r.title, r.section, r.body) for r in [*dense, *lex]}
-        fused = _rrf([r.id for r in dense], [r.id for r in lex])[:k]
+        return rows, [r.id for r in dense], [r.id for r in lex]
+
+    def search(self, query: str, k: int = 4) -> list[tuple[PolicyChunk, float]]:
+        rows, dense, lex = self.rankings(query)
+        fused = _rrf(dense, lex)[:k]
         return [(rows[cid], s) for cid, s in fused]
 
 

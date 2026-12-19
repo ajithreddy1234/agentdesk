@@ -74,7 +74,8 @@ def test_large_refund_rejected(make_runtime, svc):
                           lambda m: AIMessage(content=f"Sorry, {last_tool(m)['status']}.")])
     r = rt.chat(o.customer_id, "refund the broken item")
     done = rt.decide(r.thread_id, False, "supervisor_anu", "no photo")
-    assert "rejected_by_supervisor" in done.reply
+    assert done.resumed_result["status"] == "rejected_by_supervisor"
+    assert "no photo" in done.reply and "declined" in done.reply
     with svc.Session() as s:
         assert s.query(Refund).filter_by(order_id=o.id, product_id=p.id).count() == 0
 

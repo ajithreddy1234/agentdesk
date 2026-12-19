@@ -24,7 +24,7 @@ By default, refunds are credited to the FreshCart Wallet within 2 hours of the c
 
 ## 5. Automatic approval limits
 
-Complaints for a refund value up to Rs 500 per order are approved automatically when the customer's account is in good standing. Complaints above Rs 500, or a third complaint within 30 days, are reviewed by the support team within 24 hours. A human agent must approve every refund above Rs 2,000.
+Complaints for a refund value up to Rs 500 per order are approved automatically when the customer's account is in good standing. Complaints above Rs 500, or a third complaint within 30 days, are reviewed by the support team within 24 hours. A human agent must approve every refund above Rs 500. The limit includes earlier refunds on this order.
 
 ## 6. Partial and full refunds
 

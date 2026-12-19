@@ -17,7 +17,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, select
 
 from .config import settings
 from .db import Customer, Order, OrderItem, Product, Refund, RefundQuote as QuoteRow, Ticket, session_factory
@@ -111,16 +111,26 @@ class OrderService:
         out: dict[int, int] = defaultdict(int)
         for r in s.scalars(select(Refund).where(Refund.order_id == order_id, Refund.status == "approved")):
             out[r.product_id] += r.qty
-        open_q = select(QuoteRow).where(QuoteRow.order_id == order_id, QuoteRow.status.in_(["pending_approval", "approved"]))
+        open_q = select(QuoteRow).where(QuoteRow.order_id == order_id, QuoteRow.created_at >= settings.now() - QUOTE_TTL,
+                                       QuoteRow.status.in_(["pending_approval", "approved"]))
         for q in s.scalars(open_q):
             if q.id != exclude_quote:
                 for line in json.loads(q.lines):
                     out[line["product_id"]] += line["qty"]
         return out
 
+    @staticmethod
+    def _order_total(s, order_id: int) -> float:
+        paid = s.scalar(select(func.sum(Refund.amount)).where(
+            Refund.order_id == order_id, Refund.status == "approved"))
+        return round(paid or 0.0, 2)
+
     def recent_complaints(self, s, customer_id: int, days: int = 30) -> int:
         since = settings.now() - timedelta(days=days)
-        q = (select(func.count(func.distinct(Refund.created_at))).join(Order, Order.id == Refund.order_id)
+        # A multi-line refund counts once. Separate quotes can share a timestamp
+        # on the frozen demo clock. Legacy rows predate the quote_id column.
+        complaint = func.coalesce(Refund.quote_id, cast(Refund.created_at, String))
+        q = (select(func.count(func.distinct(complaint))).join(Order, Order.id == Refund.order_id)
              .where(Order.customer_id == customer_id, Refund.created_at >= since, Refund.status == "approved"))
         return int(s.execute(q).scalar() or 0)
 
@@ -136,7 +146,7 @@ class OrderService:
                                  "Delivered items can be reported for a refund instead.")
             o.status = "cancelled"
             if o.payment_method != "cod":
-                s.get(Customer, customer_id).wallet_balance += o.total
+                s.get(Customer, customer_id, with_for_update=True).wallet_balance += o.total
             return {"order_id": order_id, "status": "cancelled",
                     "refund": None if o.payment_method == "cod" else {"amount": o.total, "method": "wallet"}}
 
@@ -149,7 +159,15 @@ class OrderService:
         refunded = self._refunded_qty(s, o.id, exclude_quote)
         ok, rejected, amount = [], [], 0.0
         age = now - o.delivered_at
+        # Aggregate repeated products before checking remaining stock. A single
+        # quote must never claim the same paid unit twice.
+        quantities = defaultdict(int)
         for line in lines:
+            if type(line.qty) is not int or line.qty < 1:
+                raise OrderError("invalid_quantity", "Quantity must be a positive integer.")
+            quantities[line.product_id] += line.qty
+        for pid, qty in quantities.items():
+            line = RefundLine(pid, qty)
             if line.product_id not in items:
                 rejected.append({"product_id": line.product_id, "why": "not in this order"})
                 continue
@@ -189,8 +207,9 @@ class OrderService:
             ok, rejected, amount = self._evaluate(s, customer_id, o, lines, reason)
             complaints = self.recent_complaints(s, customer_id)
             needs, why = False, None
-            if amount > settings.auto_refund_limit:
-                needs, why = True, f"amount Rs {amount:.2f} is above the Rs {settings.auto_refund_limit:.0f} auto-approval limit"
+            prior = self._order_total(s, o.id)
+            if round(amount + prior, 2) > settings.auto_refund_limit:
+                needs, why = True, f"order refund total Rs {amount + prior:.2f} is above the Rs {settings.auto_refund_limit:.0f} auto-approval limit"
             elif complaints >= 2:
                 needs, why = True, f"customer already has {complaints} approved complaints in the last 30 days"
             row = QuoteRow(id=uuid.uuid4().hex, customer_id=customer_id, order_id=order_id, lines=json.dumps(ok),
@@ -215,6 +234,8 @@ class OrderService:
             if not r or r.customer_id != customer_id:
                 raise OrderError("quote_not_found", "Refund quote not found.")
             if r.status == "quoted" and r.requires_approval:
+                order = self._own_order(s, customer_id, r.order_id, lock=True)
+                self._revalidate(s, r, order)
                 r.status = "pending_approval"
             return _row_to_quote(r)
 
@@ -225,12 +246,31 @@ class OrderService:
             if not r:
                 raise OrderError("quote_not_found", "Refund quote not found.")
             target = "approved" if approved else "rejected"
-            if r.status in (target, "applied") or (r.status == "rejected" and not approved):
+            if r.status == target or (r.status == "applied" and approved):
                 return _row_to_quote(r)
             if r.status != "pending_approval":
                 raise OrderError("invalid_state", f"Quote is '{r.status}', not awaiting approval.")
             r.status, r.approved_by = target, reviewer[:60]
             return _row_to_quote(r)
+
+    @staticmethod
+    def _expire(s, row, code, message):
+        # Commit only the state transition before propagating the error. Raising
+        # inside Session.begin() without committing would roll it back.
+        row.status = "expired"
+        s.commit()
+        raise OrderError(code, message)
+
+    def _revalidate(self, s, row, order):
+        if settings.now() - row.created_at > QUOTE_TTL:
+            self._expire(s, row, "quote_expired", "Refund quote expired. Request a new quote.")
+        if order.status != "delivered" or order.delivered_at is None:
+            self._expire(s, row, "quote_outdated", "The order is no longer delivered.")
+        lines = [RefundLine(l["product_id"], l["qty"]) for l in json.loads(row.lines)]
+        ok, rejected, amount = self._evaluate(s, row.customer_id, order, lines, row.reason, exclude_quote=row.id)
+        if not ok or rejected or abs(amount - row.amount) > 0.005:
+            self._expire(s, row, "quote_outdated", "The order changed. Request a new quote.")
+        return ok
 
     def apply_refund(self, customer_id: int, quote_id: str, approved_by: str = "auto-policy") -> dict:
         """Pay out a stored quote exactly once."""
@@ -247,22 +287,22 @@ class OrderService:
                 raise OrderError("approval_required", "This refund needs a supervisor's approval first.")
             if not r.requires_approval and r.status != "quoted":
                 raise OrderError("invalid_state", f"Quote is '{r.status}'.")
-            if now - r.created_at > QUOTE_TTL:
-                r.status = "expired"
-                raise OrderError("quote_expired", "Refund quote expired; request a new one.")
             o = self._own_order(s, customer_id, r.order_id, lock=True)
-            lines = [RefundLine(l["product_id"], l["qty"]) for l in json.loads(r.lines)]
-            ok, rejected, amount = self._evaluate(s, customer_id, o, lines, r.reason, exclude_quote=r.id)
-            if rejected or abs(amount - r.amount) > 0.005:
-                r.status = "expired"
-                raise OrderError("quote_outdated", "The order changed since this quote was made; request a new one.")
+            customer = s.get(Customer, customer_id, with_for_update=True)
+            ok = self._revalidate(s, r, o)
+            # Another request may have spent the auto-approval allowance since quote time.
+            if not r.requires_approval and (
+                round(self._order_total(s, o.id) + r.amount, 2) > settings.auto_refund_limit
+                or self.recent_complaints(s, customer_id) >= 2
+            ):
+                self._expire(s, r, "quote_outdated", "Approval rules changed. Request a new quote.")
             for l in ok:
-                s.add(Refund(order_id=r.order_id, product_id=l["product_id"], qty=l["qty"], amount=l["amount"],
+                s.add(Refund(quote_id=r.id, order_id=r.order_id, product_id=l["product_id"], qty=l["qty"], amount=l["amount"],
                              method=r.method, reason=r.reason, status="approved",
                              approved_by=(r.approved_by or approved_by)[:40], created_at=now))
             eta = "within 2 hours"
             if r.method == "wallet":
-                s.get(Customer, customer_id).wallet_balance += r.amount
+                customer.wallet_balance = round(customer.wallet_balance + r.amount, 2)
             else:
                 eta = "within 2 business days" if o.payment_method == "upi" else "in 5 to 7 business days"
             result = {"status": "refunded", "quote_id": r.id, "order_id": r.order_id, "amount": r.amount,

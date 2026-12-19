@@ -6,3 +6,7 @@ eval/scenarios.json
 .pytest_cache/
 .env.*
 !.env.example
+.venv/
+*.db-wal
+*.db-shm
+/retrieval.json

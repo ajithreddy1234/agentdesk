@@ -49,7 +49,7 @@ def issue(role: str, subject: str | int) -> str:
 def verify(token: str) -> dict:
     payload, _, sig = (token or "").partition(".")
     good = hmac.new(AUTH_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    if not payload or not hmac.compare_digest(sig, good):
+    if not payload or not hmac.compare_digest(sig.encode(), good.encode()):
         raise HTTPException(401, "Invalid token")
     data = json.loads(_unb64(payload))
     if data.get("e", 0) < time.time():
@@ -78,9 +78,9 @@ def require_supervisor(authorization: str | None = Header(None)) -> str:
 
 
 def check_customer_login(password: str) -> bool:
-    return hmac.compare_digest(password or "", DEMO_CUSTOMER_PASSWORD)
+    return hmac.compare_digest((password or "").encode(), DEMO_CUSTOMER_PASSWORD.encode())
 
 
 def check_supervisor_login(username: str, password: str) -> bool:
     expected = _supervisors().get(username or "")
-    return expected is not None and hmac.compare_digest(password or "", expected)
+    return expected is not None and hmac.compare_digest((password or "").encode(), expected.encode())

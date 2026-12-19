@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 
 import httpx
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from .config import settings
 from .orders import OrderError, OrderService, RefundLine, RefundQuote
@@ -28,8 +28,8 @@ class InProcessOrderClient:
     def create_ticket(self, cid, category, summary, order_id=None): return self.svc.create_ticket(cid, category, summary, order_id)
 
 
-_retry = retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=0.3, max=3), reraise=True,
-               retry=retry_if_exception_type((httpx.TransportError, httpx.TimeoutException)))
+class TransientResponse(Exception):
+    pass
 
 
 class HttpOrderClient:
@@ -37,9 +37,20 @@ class HttpOrderClient:
         self.http = httpx.Client(base_url=base_url.rstrip("/"), timeout=10,
                                  headers={"X-Service-Token": token or os.getenv("SERVICE_TOKEN", "dev-token")})
 
-    @_retry
     def _call(self, method, path, **kw):
-        r = self.http.request(method, path, **kw)
+        # Ticket creation, cancellation and fresh quotes have no replay key.
+        safe = method == "GET" or path.endswith(("/apply", "/decision", "/request-approval"))
+        transient = (httpx.TransportError, TransientResponse)
+        try:
+            for attempt in Retrying(stop=stop_after_attempt(3 if safe else 1),
+                                    wait=wait_exponential(multiplier=0.3, max=3),
+                                    retry=retry_if_exception_type(transient), reraise=True):
+                with attempt:
+                    r = self.http.request(method, path, **kw)
+                    if r.status_code in (429, 500, 502, 503, 504):
+                        raise TransientResponse(r.status_code)
+        except transient as exc:
+            raise OrderError("service_unavailable", "Order service unavailable. Verify the outcome before retrying.") from exc
         if r.status_code >= 400:
             body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
             d = body.get("detail", {})

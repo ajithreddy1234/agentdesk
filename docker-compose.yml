@@ -8,17 +8,18 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes: ["redisdata:/data"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 15}
   app:
     build: .
-    env_file: .env
+    env_file: ${AGENTDESK_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql+psycopg2://agentdesk:agentdesk@db:5432/agentdesk
       CHECKPOINT_URL: postgresql://agentdesk:agentdesk@db:5432/agentdesk
       REDIS_URL: redis://redis:6379/0
       VECTOR_BACKEND: pgvector
-      SERVICE_BASE_URL: http://localhost:8000
-    ports: ["8003:8000"]
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+      SERVICE_BASE_URL: http://127.0.0.1:8000
+    ports: ["127.0.0.1:${AGENTDESK_PORT:-8003}:8000"]
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}}
 volumes:
   pgdata:
   redisdata:
