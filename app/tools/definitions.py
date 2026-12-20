@@ -3,6 +3,9 @@ authenticated session (RunnableConfig), so the model never supplies or sees othe
 from __future__ import annotations
 
 import json
+import html
+import re
+from urllib.parse import quote
 from typing import Literal
 
 import httpx
@@ -127,15 +130,28 @@ class WebArgs(ToolArgs):
 def web_search(query: str) -> str:
     """Search the public web for general information that is NOT about FreshCart's own policies or orders
     (for example how UPI refunds work at banks). Never use it for FreshCart rules."""
-    if not settings.tavily_api_key or settings.tavily_api_key.endswith("..."):
+    if re.search(r"@|\d{5,}|\b(?:order|otp|pin|password|address|customer|card number)\b", query, re.I):
+        return _ok({"error": "private_query", "message": "Use a general question without personal details."})
+    if settings.web_search_provider == "wikipedia":
+        try:
+            result = httpx.get("https://en.wikipedia.org/w/rest.php/v1/search/page",
+                               params={"q": query, "limit": 3}, timeout=12,
+                               headers={"User-Agent": "AgentDeskPrototype/1.0 (https://github.com/ajithreddy1234/agentdesk)"})
+            result.raise_for_status()
+            return _ok([{"title": p["title"], "url": "https://en.wikipedia.org/wiki/" + quote(p["key"]),
+                         "content": html.unescape(re.sub("<[^>]*>", "", p["excerpt"]))[:600]}
+                        for p in result.json()["pages"][:3]])
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return _ok({"error": "web_search_failed", "message": "Wikipedia search is unavailable."})
+    if settings.web_search_provider != "tavily" or not settings.tavily_api_key or settings.tavily_api_key.endswith("..."):
         return _ok({"error": "web_search_unavailable", "message": "Web search is not configured."})
     try:
         r = httpx.post("https://api.tavily.com/search", timeout=15,
                        json={"api_key": settings.tavily_api_key, "query": query, "max_results": 3, "search_depth": "basic"})
         r.raise_for_status()
         return _ok([{"title": x["title"], "url": x["url"], "content": x["content"][:600]} for x in r.json().get("results", [])])
-    except httpx.HTTPError as e:
-        return _ok({"error": "web_search_failed", "message": str(e)[:200]})
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return _ok({"error": "web_search_failed", "message": "Tavily search is unavailable."})
 
 
 class TicketArgs(ToolArgs):

@@ -32,7 +32,7 @@ If the interviewer wants real infrastructure, use the Compose stack or `scripts.
 
 ### 1. Where is the AI in this project?
 
-The language model translates free text into a proposed action and arguments. It can interpret references, choose another tool after reading a result and compose a reply. The order service handles ownership, eligibility, price, reservation and payment state. The demo model in [app/demo.py](../app/demo.py) makes the same graph predictable for practice. Live chat uses the model client in [app/agent.py](../app/agent.py).
+For routine live requests the model classifies intent. [The planner](../app/planning.py) resolves a product against the owned order and quotes the best matching policy passage for rule questions. For complex requests the model can propose tool calls directly. It can interpret references, choose another tool after reading a result and compose a reply. The order service handles ownership, eligibility, price, reservation and payment state. The demo model in [app/demo.py](../app/demo.py) makes the same graph predictable for practice. Live chat uses the model client in [app/agent.py](../app/agent.py).
 
 ### 2. Why LangGraph instead of a simple FastAPI endpoint?
 
@@ -40,7 +40,7 @@ A lookup alone could be one endpoint. Here the next operation depends on the pre
 
 ### 3. Why does the tools node return to the agent?
 
-A tool returns structured evidence. For “my last order” the first call finds the order number, a second call finds the product ID, and a later call can request a refund. Each decision uses facts that were unavailable earlier. When the model has enough evidence it can return a plain response and the graph ends.
+A tool returns structured evidence. For a damaged item in a numbered order, the first call finds the purchased product ID and quantity. The planner can then request a refund using that evidence. Each decision uses facts that were unavailable earlier. When the model has enough evidence it can return a plain response and the graph ends.
 
 ### 4. What prevents an infinite loop?
 
@@ -93,7 +93,7 @@ The policy pages have meaningful headings. Keeping a rule with its surrounding e
 
 ### 14. What is the strongest retrieval claim you can defend?
 
-On 100 synthetic policy questions with labeled evidence, the relevant section was first 90 times for hybrid search, 85 for dense and 73 for keyword search. The top-four comparison was 97, 98 and 96 respectively. I would keep the distinction visible because the system sends four passages to the model.
+On 100 synthetic policy questions with labeled evidence, the relevant section was first 90 times for hybrid search, 84 for dense and 73 for keyword search. The top-four comparison was 98, 97 and 97 respectively. The tool returns four passages, and the live planner quotes the first.
 
 ### 15. How do you distinguish retrieval failure from generation failure?
 
@@ -101,7 +101,7 @@ Check the returned passages for the exact reference evidence. A missing answer i
 
 ### 16. What did the evaluation reveal about the judge?
 
-In the baseline, `refund_auto-08` got a score of 5 despite an unsupported prior-refund statement. Only the lookup ran. The database checker failed the task. The same small model generated and judged the response, which limits independence. I would calibrate a separate judge against human-labeled examples, track disagreement and use deterministic checks for financial facts.
+In the baseline, `refund_auto-08` got a score of 5 despite an unsupported prior-refund statement. Only the lookup ran. The database checker failed the task. The same small model generated and judged that baseline response, which limits independence. In the revised workflow I used Llama for intent selection, service receipts for answers and Qwen for separate judging. I would calibrate a separate judge against human-labeled examples, track disagreement and use deterministic checks for financial facts.
 
 ### 17. Why report p95 and what does it miss?
 

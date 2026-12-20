@@ -20,6 +20,7 @@ from datetime import timedelta
 from sqlalchemy import String, cast, func, select
 
 from .config import settings
+from .escalation import FOOD_CONTACT
 from .db import Customer, Order, OrderItem, Product, Refund, RefundQuote as QuoteRow, Ticket, session_factory
 
 REASONS = {"damaged", "spoiled", "expired", "leaking", "wrong_item", "missing", "change_of_mind"}
@@ -57,6 +58,14 @@ def _row_to_quote(r: QuoteRow) -> RefundQuote:
                        r.approval_reason, json.loads(r.rejected_lines or "[]"), r.status)
 
 
+def _window_error(perishable, age):
+    if perishable and age > timedelta(hours=24):
+        return "perishable items must be reported within 24 hours of delivery"
+    if not perishable and age > timedelta(days=7):
+        return "packaged items can be returned within 7 days of delivery"
+    return None
+
+
 class OrderService:
     def __init__(self, db_url: str | None = None):
         self.Session = session_factory(db_url)
@@ -92,8 +101,10 @@ class OrderService:
             o = self._own_order(s, customer_id, order_id)
             refunded = self._refunded_qty(s, order_id)
             items = []
+            age = settings.now() - o.delivered_at if o.delivered_at else None
             for it, p in s.execute(select(OrderItem, Product).join(Product).where(OrderItem.order_id == order_id)):
                 items.append({"product_id": p.id, "name": p.name, "qty": it.qty, "unit_price": it.unit_price,
+                              "return_window_error": _window_error(p.perishable, age) if age is not None else None,
                               "perishable": p.perishable, "already_refunded_qty": refunded.get(p.id, 0)})
             refunds = [{"product_id": r.product_id, "qty": r.qty, "amount": r.amount, "status": r.status, "method": r.method}
                        for r in s.scalars(select(Refund).where(Refund.order_id == order_id, Refund.qty > 0))]
@@ -176,11 +187,8 @@ class OrderService:
             if line.qty < 1 or line.qty > left:
                 rejected.append({"product_id": p.id, "name": p.name, "why": f"quantity must be 1..{max(left, 0)}"})
                 continue
-            if p.perishable and age > timedelta(hours=24):
-                rejected.append({"product_id": p.id, "name": p.name, "why": "perishable items must be reported within 24 hours of delivery"})
-                continue
-            if not p.perishable and age > timedelta(days=7):
-                rejected.append({"product_id": p.id, "name": p.name, "why": "packaged items can be returned within 7 days of delivery"})
+            if why := _window_error(p.perishable, age):
+                rejected.append({"product_id": p.id, "name": p.name, "why": why})
                 continue
             if reason == "change_of_mind" and p.perishable:
                 rejected.append({"product_id": p.id, "name": p.name, "why": "change of mind applies only to unopened non-perishable items"})
@@ -318,7 +326,10 @@ class OrderService:
                        created_at=settings.now())
             s.add(t)
             s.flush()
-            return {"ticket_id": t.id, "status": "open", "category": t.category}
+            receipt = {"ticket_id": t.id, "status": "open", "category": t.category}
+            if t.category == "food_safety":
+                receipt["contact"] = FOOD_CONTACT.copy()
+            return receipt
 
 
 def quote_to_dict(q: RefundQuote) -> dict:

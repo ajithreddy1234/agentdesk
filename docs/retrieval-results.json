@@ -3,19 +3,19 @@
   "embeddings": "BAAI/bge-small-en-v1.5",
   "metrics": {
     "dense": {
-      "hit@1": 85,
-      "hit@4": 98,
-      "mrr@4": 0.9067
+      "hit@1": 84,
+      "hit@4": 97,
+      "mrr@4": 0.8983
     },
     "lexical": {
       "hit@1": 73,
-      "hit@4": 96,
-      "mrr@4": 0.8233
+      "hit@4": 97,
+      "mrr@4": 0.8283
     },
     "rrf": {
       "hit@1": 90,
-      "hit@4": 97,
-      "mrr@4": 0.9317
+      "hit@4": 98,
+      "mrr@4": 0.9367
     }
   },
   "details": [
@@ -128,8 +128,8 @@
       "question": "What is the customer support phone number for complaints?",
       "evidence": "calling 1800-123-4567 between 6 AM and 10 PM",
       "dense": 1,
-      "lexical": null,
-      "rrf": null
+      "lexical": 3,
+      "rrf": 2
     },
     {
       "question": "Which version of the returns policy is this and when is it effective?",
@@ -163,7 +163,7 @@
       "question": "What are the morning slot delivery hours?",
       "evidence": "delivered between 5 AM and 7:30 AM",
       "dense": 1,
-      "lexical": 3,
+      "lexical": 2,
       "rrf": 1
     },
     {
@@ -246,16 +246,16 @@
     {
       "question": "Will perishable items be left at my door if I'm not home?",
       "evidence": "left at the door only when the customer has enabled \"Leave at door\"",
-      "dense": 3,
+      "dense": 2,
       "lexical": 2,
-      "rrf": 3
+      "rrf": 2
     },
     {
       "question": "Is a failed delivery caused by the customer refunded?",
       "evidence": "A failed delivery caused by the customer is not refunded for perishable items",
-      "dense": 1,
+      "dense": null,
       "lexical": 1,
-      "rrf": 1
+      "rrf": 3
     },
     {
       "question": "Until when can I edit or cancel a morning order?",
@@ -696,7 +696,7 @@
       "evidence": "is not stored after the order is completed",
       "dense": 1,
       "lexical": 4,
-      "rrf": 2
+      "rrf": 1
     },
     {
       "question": "How long does account deletion take?",

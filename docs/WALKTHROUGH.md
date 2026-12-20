@@ -78,7 +78,7 @@ AgentRuntime ──► prepare ──► agent ◄──────── appro
 
 No more tool calls → END → API returns a reply.
 Postgres checkpoints track graph progress across the nodes.
-Tavily is optional for public web questions.
+Explicit public searches use Tavily or English Wikipedia.
 ```
 
 The interactive version is in [the flowchart](../app/static/learn.html). The graph actually has four named nodes. The diagram expands what each one does internally. The order API runs in the same FastAPI application under `/svc`. Docker Compose starts three services, the app, PostgreSQL and Redis. The tool client uses HTTP in that configuration. In unit tests and quick rehearsal it directly calls the same Python service.
@@ -137,13 +137,17 @@ Read the `State` definition next. `TypedDict` documents dictionary keys for Pyth
 
 `prepare` resets the tool-round counter and the per-turn refund flag. Once the thread exceeds 16 messages by default, it tries to retain roughly six recent messages and summarizes older history. The cut moves backward to a user turn. Otherwise the retained context could contain a tool result with no matching request. `RemoveMessage` removes old messages from the active state. Older checkpoints may still contain previous data.
 
-The agent fetches the authenticated profile and saved preferences. It builds the system prompt with the date, profile, preferences, summary and rules. Those values are context. Server-side code still checks every sensitive operation. An eight-round tool budget normally bounds the loop. A round can contain multiple calls.
+For the free-form tool loop the agent fetches the authenticated profile and saved preferences. It builds the system prompt with the date, profile, preferences, summary and rules. Those values are context. Server-side code still checks every sensitive operation. An eight-round tool budget normally bounds the loop. A round can contain multiple calls.
 
 **A common interview trap.** Redis holds selected customer preferences across threads. LangGraph checkpoints hold one thread’s workflow. The SQL `approvals` table makes the work queue queryable. These solve three separate problems.
 
-### Step 5 · Ask the model for a tool
+### Step 5 · Convert the request into a tool call
 
-`llm.bind_tools(ALL_TOOLS)` advertises names, descriptions and argument shapes to the model. The model emits a structured proposal. A simplified response looks like this.
+Live chat follows [app/planning.py](../app/planning.py). First, the graph checks for clear safety incidents and attempted overrides. A public search needs a direct search command. For routine requests the model reads the latest message and returns a short JSON label such as `{"intent":"refund_damaged"}`. Pydantic validates it, with one retry for malformed output. Python finds the order number, reads the owned order and matches one requested item and its quantity. It never uses the model as a source of prices. An ambiguous refund needs a complete restatement.
+
+The validated intent stays in graph state until the next turn. While returning from a tool or a supervisor decision, the planner can produce the next call or a verified receipt directly. A policy answer quotes the top-ranked passage including the source. The rehearsal uses fixed example calls. More complex live requests can fall back to the standard model loop.
+
+`llm.bind_tools(ALL_TOOLS)` advertises names, descriptions and argument shapes to the model. In the fallback loop the model can emit a structured proposal. A simplified response looks like this.
 
 ```json
 {"name":"get_order_details","args":{"order_id":1067},"id":"call_A"}
@@ -253,7 +257,7 @@ The runtime returns `done`. In the review response, `resumed_result` preserves t
 | cancel_order | order ID and optional reason | Placed order becomes cancelled, prepaid value goes to the demo wallet | A dispatched order stays unchanged |
 | request_refund | product 19, three units, damaged | Stored quote, possible pause and receipt | Above threshold, existing claims or stale quote |
 | search_policies | UPI refund timeline | Four sections with titles and text | Correct text may fall outside the top four |
-| web_search | General public question | Up to three Tavily results | Missing API key returns an unavailable error |
+| web_search | General public question | Up to three results from Tavily or English Wikipedia | Disabled search returns an unavailable error |
 | escalate_to_human | category, summary, optional order | Open ticket row | Ticket creation is distinct from a supervisor decision |
 | remember_preference | preferred_refund_method = original | Customer-specific Redis hash | Disallowed keys and oversized values are rejected |
 
@@ -316,13 +320,13 @@ B wins through agreement. These are illustrative ranks. For the actual UPI quest
 
 | Ranking | Evidence first | Evidence anywhere in top four | MRR at four |
 | --- | ---: | ---: | ---: |
-| BGE + pgvector | 85/100 | 98/100 | 0.9067 |
-| PostgreSQL full-text | 73/100 | 96/100 | 0.8233 |
-| Reciprocal rank fusion | 90/100 | 97/100 | 0.9317 |
+| BGE + pgvector | 84/100 | 97/100 | 0.8983 |
+| PostgreSQL full-text | 73/100 | 97/100 | 0.8283 |
+| Reciprocal rank fusion | 90/100 | 98/100 | 0.9367 |
 
 Mean reciprocal rank at four gives 1 for first, 1/2 for second, 1/3 for third, 1/4 for fourth and 0 for a miss, then averages all questions.
 
-The defensible conclusion is narrow. Fusion improved first-position evidence by five percentage points over dense retrieval and improved MRR. Dense retrieval found one more answer anywhere in the four results. For the customer complaint phone question, dense ranked the evidence first, while fusion pushed it outside the top four. A candidate improvement is to reserve one dense slot or evaluate a reranker against a separate holdout. These results come from a small synthetic corpus. They do not measure the quality of a customer-facing reply.
+The fused list improved first-position retrieval by six percentage points over the dense list. The two misses in the top four concerned the maximum cash-on-delivery value and the morning route duration. The index adds descriptive words for phone numbers and times, while the tool returns the original source text. In the live guided path, the planner quotes the first hit. Finding a passage in fourth place still counts as a retrieval hit at four, even though a customer can get a different passage as their answer.
 
 ## 8. Measure the assistant separately
 
@@ -350,7 +354,7 @@ The defensible conclusion is narrow. Fusion improved first-position evidence by 
 
 **Faithfulness** asks a judge model to compare the final reply with the supplied tool evidence, including the supervisor result. Valid integer scores from 1 to 5 contribute to the mean. Another metric is the share of valid scores at least 4. Always report how many replies were judged. Empty or unfinished replies and invalid judge outputs can be missing. A model grading itself can miss its own mistakes. A high score cannot override a failed database assertion.
 
-**Latency** uses successful graph invocation timings, including failed task outcomes that still returned a turn. A supervisor resume is a separate timed turn. Sorting N available measurements and taking position `ceil(0.95 × N)` gives nearest-rank p95. With 20 timings take the 19th. The timer excludes the human wait and judge, and is not full browser-to-browser latency. A scenario’s recorded total seconds can include the judge. Report the model, hardware context, tool budget, backend and sample count together with p95.
+**Latency** uses successful graph invocation timings, including failed task outcomes that still returned a turn. A supervisor resume is a separate timed turn. Sorting N available measurements and taking position `ceil(0.95 × N)` gives nearest-rank p95. With 20 timings take the 19th. The timer excludes the human wait and judge, and is not full browser-to-browser latency. The current evaluation runs the judge in a separate pass. Older reports included grading in scenario seconds. Report the model, hardware context, tool budget, backend and sample count together with p95.
 
 **What to investigate first.** Group failures by category. For a refund, inspect the proposed order, item IDs, reason and quantity, the quote status, the stored refund, and only then the generated sentence. A different product points to selection or grounding. An overdue claim points to the business rule. A correct row with an omitted amount points to response formatting. These require different fixes.
 
@@ -361,9 +365,9 @@ Run the approval trace and stop after each occurrence of these lines.
 | You see | What changed | What is still unchanged |
 | --- | --- | --- |
 | prepare | Turn counter reset | Order and wallet |
-| agent → get_order_details | Model proposed a lookup | Database |
+| agent → get_order_details | Agent proposed a lookup | Database |
 | tools → order JSON | Evidence added to state | Wallet |
-| agent → request_refund | Model named the units | Wallet |
+| agent → request_refund | Planner resolved the units | Wallet |
 | tools → reserved | Quote holds three units | Approved refund rows |
 | approval → awaiting_approval | Graph suspended, queue populated | Wallet remains ₹534.57 |
 | approval after resume | Service records the choice and applies an approved quote | Declining would leave the wallet unchanged |

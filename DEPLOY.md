@@ -11,6 +11,16 @@ This repository is an interview and engineering prototype for synthetic grocery 
 - A database upgrade adds nullable quote IDs to older approvals and refunds. A legacy pending approval without a verifiable quote should be reconciled manually. Never invent the missing ID.
 - Run the live evaluation as a separate CLI process. It temporarily changes process-local settings. Keep the generated result files private if you adapt it to external data.
 
+## Local builds without registry downloads during installation
+
+The normal Docker build downloads the Python dependencies and BGE weights. The verified Mac build used a local BuildKit context called `assets`. This keeps large dependencies outside Git. To reproduce that path, provide a directory containing `wheels/` with the complete Linux CPython 3.12 dependency set for the target architecture, including CPU PyTorch, and `model/` with the cached BGE-small-en-v1.5 Hugging Face `refs/` and `snapshots/` directories. Resolve symlinks when copying a cache. Docker must already have access to the Python base image.
+
+```bash
+python3 -m scripts.local_stack start --assets /path/to/assets
+```
+
+The offline stage installs with `pip --no-index`, runs `pip check` and verifies that the embedding model loads without network access. The launcher creates `.env.ollama` with new signing and service secrets once. It uses a separate Docker Desktop project called `agentdesk_local_llama` on port 8004. Use `python3 -m scripts.local_stack stop` to leave its data intact.
+
 ## Before any real deployment
 
 Replace shared passwords, public demo listings and example service secrets. Use trusted account identity, scoped access, private service networking, a separate supervisor interface, auditable decisions, rate limits and redacted telemetry. Protect the docs and health surfaces appropriately. Review data access, retention and removal across checkpoint history, model providers, traces and Redis. Avoid sending customer identifiers to public search.

@@ -17,6 +17,7 @@ class Settings:
     llm_api_key: str | None = os.getenv("OPENROUTER_API_KEY") or os.getenv("LLM_API_KEY")
     llm_model: str = os.getenv("LLM_MODEL", "openai/gpt-4o-mini")
     judge_model: str = os.getenv("JUDGE_MODEL", "openai/gpt-4o-mini")
+    web_search_provider: str = os.getenv("WEB_SEARCH_PROVIDER", "tavily").strip().lower()
     tavily_api_key: str | None = os.getenv("TAVILY_API_KEY")
     service_base_url: str | None = os.getenv("SERVICE_BASE_URL")  # None -> call order service in-process
     auto_refund_limit: float = float(os.getenv("AUTO_REFUND_LIMIT", "500"))

@@ -145,6 +145,16 @@ $('customerLogin').onsubmit=async e=>{
     customerToken=data.token;$('cpass').value='';$('cstatus').textContent='Signed in as customer #'+data.customer_id;
     const prompts=await api('/demo/prompts',customerToken);
     if(v!==version)return;
+    if(!demo){
+      // Live examples only populate the composer. Sending always requires a separate action.
+      const examples={
+        13:['Show me order 1067.','Refund all three damaged bags of atta in order 1067.'],
+        44:['Please refund one spoiled Full Cream Milk from order 1245.'],
+        57:['Please remember that I prefer refunds to my original payment method.',
+            'Refund one damaged Multigrain Bread in order 1316.']
+      };
+      prompts.push(...(examples[data.customer_id]||[]),'Where is my latest order?','How long does a UPI refund take?');
+    }
     for(const text of prompts){
       const b=el('button',text,'ghost'); b.onclick=()=>{if(!waiting&&!working){$('input').value=text;$('input').focus()}};
       $('samples').append(b);
@@ -221,10 +231,11 @@ async function start(){
   const [h,customers]=await Promise.all([api('/health'),api('/demo/customers')]);
   demo=h.demo;$('mode').textContent=demo?'●  Scripted rehearsal':'●  '+h.model;
   $('intro').textContent=demo?'Start with customer #13 to follow an ₹885 refund. The model is scripted. The graph, tools and database writes run on synthetic orders. Use sample data only.':
-    h.llm_configured?'Use synthetic orders only. Expand any tool call to inspect its arguments and result.':'Set OPENROUTER_API_KEY or switch to AGENT_MODE=demo and restart the server.';
+    h.llm_configured?'Live model · synthetic orders. Choose a suggestion or write a message, then press Send. Expand a tool call to see its evidence.':'Set OPENROUTER_API_KEY or switch to AGENT_MODE=demo and restart the server.';
   for(const c of customers)$('customer').add(new Option('#'+c.id+' · '+c.name+' · '+c.city,c.id));
+  $('customer').value='13';
   if(demo){
-    $('customer').value='13';$('rehearse').hidden=false;
+    $('rehearse').hidden=false;
     for(const [id,title] of [[13,'Review'],[44,'Auto refund'],[18,'Late claim'],[57,'Memory']]){
       const b=el('button','#'+id+' · '+title,'ghost');
       b.onclick=()=>{if(!working){$('customer').value=String(id);resetCustomer();$('cpass').focus()}};

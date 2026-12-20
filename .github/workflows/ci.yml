@@ -3,8 +3,8 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -12,6 +12,8 @@ jobs:
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
       - name: Unit + graph tests (scripted LLM, no key needed)
         run: pytest -q
+      - name: Check saved metrics against their individual cases
+        run: python -m scripts.check_results
       - name: Verify durable review and Redis across an API restart
         env: {EMBEDDING_BACKEND: hash}
         run: |
@@ -21,10 +23,17 @@ jobs:
         if: always()
         run: docker compose -p agentdesk_verify -f compose.verify.yml down
       - name: Agent eval (120 scenarios) on every PR when the key is configured
-        if: ${{ env.OPENROUTER_API_KEY != '' }}
-        env: {EMBEDDING_BACKEND: hash}
+        if: github.event_name == 'pull_request'
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          EMBEDDING_BACKEND: sentence-transformers
         run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "No provider key configured. Skipping the live evaluation."
+            exit 0
+          fi
           python -m eval.run_eval --tag ci
+          python -m scripts.check_results eval/results/ci.json
           python -c "import json,sys; r=json.load(open('eval/results/ci.json')); print(r['task_success']); sys.exit(0 if r['task_success']>=0.80 else 1)"
       - uses: actions/upload-artifact@v4
         if: always()

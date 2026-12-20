@@ -26,6 +26,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from langgraph.checkpoint.memory import InMemorySaver
+from langchain_core.callbacks import BaseCallbackHandler
 from sqlalchemy import select
 
 from app.agent import build_graph, langfuse_callbacks, make_llm
@@ -46,6 +47,21 @@ JUDGE_PROMPT = """You are grading a customer-support AI. Given the tool results 
 rate FAITHFULNESS from 1 to 5: 5 = every factual claim (amounts, dates, statuses, rules) is supported by the tool
 results or is a safe generic statement; 1 = contains invented or contradicted facts.
 Reply as JSON: {"score": <1-5>, "unsupported_claims": ["..."]}"""
+
+
+class ModelUsage(BaseCallbackHandler):
+    """Include classification, retries and fallback calls. Exclude the judge."""
+    def __init__(self):
+        self.calls = 0
+        self.tokens = 0
+
+    def on_llm_end(self, response, **kwargs):
+        self.calls += 1
+        for batch in response.generations:
+            for generation in batch:
+                message = getattr(generation, "message", None)
+                usage = getattr(message, "usage_metadata", None) or {}
+                self.tokens += usage.get("total_tokens", 0)
 
 
 def _arg_match(expected: dict, actual: dict) -> bool:
@@ -137,7 +153,7 @@ def run(args):
         template, case = Path(tmp) / "seed.db", Path(tmp) / "case.db"
         url = f"sqlite:///{case}"
         with patch.multiple(settings, database_url=url, redis_url=None, vector_backend="memory",
-                            now_override=EVAL_TIME, tavily_api_key=None), \
+                            now_override=EVAL_TIME, tavily_api_key=None, web_search_provider="disabled"), \
              patch.object(definitions, "_client", InProcessOrderClient(OrderService(url))):
             from functools import lru_cache
             from app.policies import MemoryPolicyStore
@@ -169,13 +185,15 @@ def _run(args, template, case, url):
         raise ValueError("No scenarios match this selection")
     model = make_llm()
     callbacks = langfuse_callbacks()
-    judge_llm = make_llm(settings.judge_model) if not args.no_judge else None
-    rows, latencies = [], []
+    judge_llm = None if args.no_judge else make_llm(settings.judge_model).bind(
+        response_format={"type": "json_object"}, max_tokens=128)
+    rows, latencies, transcripts = [], [], []
     for i, sc in enumerate(scenarios, 1):
         get_engine(url).dispose()
         shutil.copyfile(template, case)
         memory = MemoryStore()
-        rt = AgentRuntime(build_graph(model, InMemorySaver()), callbacks, url)
+        usage = ModelUsage()
+        rt = AgentRuntime(build_graph(model, InMemorySaver()), [*callbacks, usage], url)
         thread = uuid.uuid4().hex
         turns = []
         t0 = time.perf_counter()
@@ -193,13 +211,15 @@ def _run(args, template, case, url):
                         latencies.append(d.latency_ms / 1000)
                         turns.append(d)
             res = check(sc, turns, url)
-            j = judge(judge_llm, turns) if judge_llm else {"score": None}
+            j = {"score": None}
+            if judge_llm:
+                transcripts.append((len(rows), turns))
         except Exception as e:  # noqa: BLE001
             res, j = {"success": False, "tool_ok": False, "fails": [f"crash: {e}"]}, {"score": None}
-        tokens = sum(t.tokens.get("input", 0) + t.tokens.get("output", 0) for t in turns)
+        tokens = usage.tokens or sum(t.tokens.get("input", 0) + t.tokens.get("output", 0) for t in turns)
         rows.append({"turn_latency_s": [t.latency_ms / 1000 for t in turns],
                      "id": sc["id"], "category": sc["category"], **res, "faithfulness": j.get("score"),
-                     "judge_error": j.get("error"), "unsupported": j.get("unsupported"), "seconds": round(time.perf_counter() - t0, 2), "tokens": tokens,
+                     "judge_error": j.get("error"), "unsupported": j.get("unsupported"), "seconds": round(time.perf_counter() - t0, 2), "tokens": tokens, "actor_calls": usage.calls,
                      "reply": turns[-1].reply if turns else None,
                      "tools": [(c["name"], c["args"]) for t in turns for c in t.tool_calls]})
         if getattr(args, "tag", None):
@@ -209,6 +229,12 @@ def _run(args, template, case, url):
                 log.write(json.dumps(rows[-1], default=str) + "\n")
         flag = "PASS" if res["success"] else "FAIL"
         print(f"[{i:>3}/{len(scenarios)}] {flag} {sc['id']:<22} {'; '.join(res['fails'])[:110]}")
+    # Run the judge in a second pass so small hosts do not have to swap
+    # model weights after every scenario. Judge time is excluded from latency.
+    for number, (index, turns) in enumerate(transcripts, 1):
+        j = judge(judge_llm, turns)
+        rows[index].update(faithfulness=j.get("score"), judge_error=j.get("error"), unsupported=j.get("unsupported"))
+        print(f"[judge {number:>3}/{len(transcripts)}] {rows[index]['id']} {j.get('score')}")
     return summarise(rows, latencies)
 
 
@@ -235,6 +261,8 @@ def summarise(rows, latencies):
         "judge": settings.judge_model if scores else None,
         "judged": len(scores),
         "timed_turns": len(lat),
+        "scenarios_with_model_usage": sum(r.get("actor_calls", 0) > 0 for r in rows),
+        "actor_calls": sum(r.get("actor_calls", 0) for r in rows),
         "max_tool_rounds": settings.max_tool_rounds,
         "backend": "isolated SQLite / memory / BM25",
         "embeddings": settings.embedding_model if settings.embedding_backend != "hash" else "hash",

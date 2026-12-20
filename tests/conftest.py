@@ -13,6 +13,7 @@ os.environ["SUPERVISORS"] = "supervisor:demo-supervisor"
 os.environ["SERVICE_TOKEN"] = "dev-token"
 os.environ.pop("CHECKPOINT_URL", None)
 os.environ.pop("TAVILY_API_KEY", None)
+os.environ["WEB_SEARCH_PROVIDER"] = "tavily"
 os.environ["AGENTDESK_NOW"] = "2026-11-20T09:00:00"  # frozen clock for deterministic tests
 os.environ["AUTO_REFUND_LIMIT"] = "500"
 os.environ["MAX_TOOL_ROUNDS"] = "8"

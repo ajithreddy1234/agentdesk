@@ -9,6 +9,10 @@ import uuid
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
+# The ticket service and the failure fallback use the same fictional directory.
+FOOD_CONTACT = {"team": "Quality team", "helpline": "1800-123-9999",
+                "store": "FreshCart", "policy": "FreshCart Freshness and Quality Guarantee", "fictional": True}
+
 _SUBJECT = re.compile(r"\b(?:i|we|my (?:son|daughter|child|wife|husband|partner|family|mother|father|baby|kids?))\b")
 _ILLNESS = re.compile(r"\b(?:sick|ill|unwell|vomit(?:ed|ing)?|food poisoning|nauseous|diarrh[oe]+a)\b")
 _CONSUMPTION = re.compile(r"\b(?:after|since|from)\s+(?:i |we |he |she |they )?"
@@ -31,9 +35,10 @@ def safety_route(last):
     if isinstance(last, ToolMessage) and last.name == "escalate_to_human":
         outcome = json.loads(last.content)
         if outcome.get("category") == "food_safety" or last.tool_call_id.startswith("safety_"):
+            contact = outcome.get("contact") or FOOD_CONTACT
             if outcome.get("status") == "open" and outcome.get("ticket_id"):
-                msg = f"I opened food safety ticket #{outcome['ticket_id']} for the Quality team."
+                msg = f"I opened food safety ticket #{outcome['ticket_id']} for the {contact['team']}."
             else:
                 msg = "I could not confirm a food safety ticket. Please contact the support team directly."
-            return AIMessage(content=msg + " FreshCart demo helpline 1800-123-9999 (fictional).")
+            return AIMessage(content=msg + f" {contact['store']} demo helpline {contact['helpline']} (fictional).")
     return None

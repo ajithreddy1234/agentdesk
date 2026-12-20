@@ -27,6 +27,7 @@ from typing_extensions import TypedDict
 from .config import settings
 from .escalation import safety_route
 from .memory import get_memory
+from .planning import plan
 from .orders import OrderError, quote_to_dict
 from .receipts import cancellation_confirmed, product_conflict, refund_reply
 from .tools.definitions import ALL_TOOLS, TOOLS_BY_NAME, CancelArgs, RefundArgs, client
@@ -77,32 +78,36 @@ class State(TypedDict, total=False):
     pending_refund: dict | None
     tool_rounds: int
     refund_finished: bool
+    intent: str | None
 
 
 def _customer_id(config: RunnableConfig) -> int:
     return int(config["configurable"]["customer_id"])
 
 
-def build_graph(llm, checkpointer=None):
+def build_graph(llm, checkpointer=None, *, guided=None):
     """llm: a LangChain chat model that supports bind_tools (ChatOpenAI via OpenRouter in production)."""
+    if guided is None:
+        from langchain_openai import ChatOpenAI
+        guided = isinstance(llm, ChatOpenAI)
     llm_with_tools = llm.bind_tools(ALL_TOOLS)
 
     def prepare(state: State, config: RunnableConfig):
         msgs = state.get("messages", [])
         if len(msgs) <= settings.summarize_after_messages:
-            return {"tool_rounds": 0, "refund_finished": False}
+            return {"tool_rounds": 0, "refund_finished": False, "intent": None}
         # keep the tail intact: start it at a user turn so tool calls and their results stay together
         cut = len(msgs) - settings.keep_recent_messages
         while cut > 0 and not isinstance(msgs[cut], HumanMessage):
             cut -= 1
         if cut <= 0:
-            return {"tool_rounds": 0, "refund_finished": False}
+            return {"tool_rounds": 0, "refund_finished": False, "intent": None}
         old = msgs[:cut]
         transcript = "\n".join(f"{m.type}: {m.content if isinstance(m.content, str) else json.dumps(m.content)}"[:600] for m in old)
         prior = state.get("summary", "")
         resp = llm.invoke([SystemMessage(SUMMARY_PROMPT),
                            HumanMessage(f"Previous summary: {prior}\n\nConversation:\n{transcript}")])
-        return {"summary": resp.content, "messages": [RemoveMessage(id=m.id) for m in old], "tool_rounds": 0, "refund_finished": False}
+        return {"summary": resp.content, "messages": [RemoveMessage(id=m.id) for m in old], "tool_rounds": 0, "refund_finished": False, "intent": None}
 
     def agent(state: State, config: RunnableConfig):
         # Route explicit incidents through the normal typed ticket tool. The
@@ -111,6 +116,10 @@ def build_graph(llm, checkpointer=None):
         if routed is not None:
             return {"messages": [routed]}
         cid = _customer_id(config)
+        if guided and state.get("tool_rounds", 0) < settings.max_tool_rounds:
+            result = plan(llm, config, state, get_memory().get(cid))
+            if result is not None:
+                return result
         try:
             profile = json.dumps(client().customer(cid))
         except OrderError:
@@ -133,7 +142,7 @@ def build_graph(llm, checkpointer=None):
             resp = corrected
         if not resp.tool_calls:
             resp = resp.model_copy(update={"content": refund_reply(state["messages"], resp.content)})
-        return {"messages": [resp]}
+        return {"messages": [resp], "intent": None}
 
     def tools(state: State, config: RunnableConfig):
         cid = _customer_id(config)
@@ -154,6 +163,8 @@ def build_graph(llm, checkpointer=None):
                             "message": "Report the existing decision. One refund per customer turn."}),
                             tool_call_id=tid, name=name))
                         continue
+                    if guided and not (state.get("intent") or "").startswith("refund_"):
+                        raise OrderError("confirmation_required", "Please repeat the explicit refund request with the order, product, quantity and reason.")
                     if product_conflict(state["messages"], a):
                         raise OrderError("confirm_items", "Match only the named items. If unclear, ask for one item at a time.")
                     quote = client().quote_refund(cid, a.order_id, [i.model_dump() for i in a.items], a.reason, a.method)
@@ -186,6 +197,10 @@ def build_graph(llm, checkpointer=None):
                     out.append(ToolMessage(json.dumps(res), tool_call_id=tid, name=name))
                 continue
             try:
+                if guided and name == "web_search" and state.get("intent") != "public_search":
+                    result = {"error": "search_confirmation", "message": "Ask the user to type Search the web for followed by a public search phrase."}
+                    out.append(ToolMessage(json.dumps(result), tool_call_id=tid, name=name))
+                    continue
                 if name == "cancel_order":
                     cancel = CancelArgs(**args)
                     if not cancellation_confirmed(state["messages"], cancel.order_id):

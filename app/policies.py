@@ -29,7 +29,14 @@ class PolicyChunk:
 
     @property
     def embed_text(self) -> str:
-        return f"{self.title} - {self.section}\n{self.text}"
+        # Index the meaning of common structured values. The factual passage
+        # returned by search remains verbatim, with no synthetic keywords.
+        facets = []
+        if re.search(r"\b\d{4}-\d{3}-\d{4}\b", self.text):
+            facets.append("contact telephone phone number helpline customer support")
+        if re.search(r"\b\d{1,2}(?::\d{2})? (?:AM|PM)\b", self.text):
+            facets.append("hours opening schedule times")
+        return f"{self.title} - {self.section}\n{self.text} " + " ".join(facets)
 
 
 def load_chunks(folder: Path = POLICY_DIR) -> list[PolicyChunk]:
@@ -142,9 +149,9 @@ class PgVectorPolicyStore:
             c.execute(text("TRUNCATE policy_chunks"))
             for ch, v in zip(chunks, vecs):
                 c.execute(text("""INSERT INTO policy_chunks VALUES (:id, :doc, :title, :section, :body, CAST(:emb AS vector),
-                                  to_tsvector('english', :title || ' ' || :section || ' ' || :body))"""),
+                                  to_tsvector('english', :search_text))"""),
                           {"id": ch.id, "doc": ch.doc, "title": ch.title, "section": ch.section, "body": ch.text,
-                           "emb": json.dumps(v.tolist())})
+                           "emb": json.dumps(v.tolist()), "search_text": ch.embed_text})
 
     def rankings(self, query: str):
         """Return both component rankings for evaluation and the production search path."""

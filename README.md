@@ -2,9 +2,23 @@
 
 A grocery support prototype built with LangGraph, FastAPI, PostgreSQL, pgvector, Redis and Docker. A model can call eight typed tools. The order service calculates refund amounts, and a supervisor can resume a large claim after an API restart. The data, store, phone numbers and wallet are fictional. No real payment provider is connected.
 
+**Verified locally** · 91 automated tests passed on the host and in Docker. The complete guided application passed 120/120 synthetic task checks and 120/120 scenario-level tool checks. The separate judge averaged 5.00/5 but missed two of three deliberately incorrect payment claims in an extra control test. Graph-turn p95 was 1.451 s. These development cases use templated questions. [See the evaluation setup and limitations](docs/RESULTS.md).
+
 **Start with customer 13 and order 1067.** Three damaged bags of atta cost ₹885. The order total is ₹1,215 because the order also contains dal. The wallet stays at ₹534.57 while the refund waits for review. Approval takes it to ₹1,419.57.
 
 [Code walkthrough](docs/WALKTHROUGH.md) · [Interview practice](docs/INTERVIEW.md) · [Verification and limitations](docs/RESULTS.md) · [Interactive flowchart source](app/static/learn.html)
+
+## Use live local AI on Docker Desktop
+
+The tested local configuration uses Ollama with `llama3.1:8b` on the host, plus FastAPI, PostgreSQL, pgvector and Redis in containers. Start Docker Desktop and Ollama first. The local judge also needs `qwen2.5:3b` for evaluation. The launcher checks for the actor model before it starts the stack.
+
+```bash
+python3 -m scripts.local_stack start
+```
+
+Open [the live console](http://127.0.0.1:8004). Sign in as customer **13** with `demo-customer`. Try “Refund all three damaged bags of atta in order 1067.” Sign in separately as `supervisor` with `demo-supervisor` to review it. Each approval changes persistent synthetic records. For a read-only example use “How long does a UPI refund take?” or “Show me order 1067.”
+
+The launcher creates a private, ignored `.env.ollama` on first use. It selects the local model, a fixed demo clock, a four-round limit and Wikipedia search. Only use fictional data. “Search the web for Unified Payments Interface” sends the search phrase to English Wikipedia. Use `python3 -m scripts.local_stack stop` to preserve the database while stopping the containers. Use `python3 -m scripts.local_stack rebuild` after source changes. A new installation downloads packages and the BGE model during its first Docker build.
 
 ## Run a local rehearsal
 
@@ -32,8 +46,8 @@ Copy `.env.example` to `.env` once if it does not exist. Choose unique secrets f
 
 - For a repeatable demo set `AGENT_MODE=demo` and `AGENTDESK_NOW=2026-11-20T09:00:00` **before the first seed**.
 - For free-form chat set `AGENT_MODE=live`, supply `OPENROUTER_API_KEY`, and choose a tool-capable `LLM_MODEL`. Leave the time override empty for a real clock. A provider may charge for calls and receive the conversation context.
-- Optional `TAVILY_API_KEY` enables web search. Langfuse callbacks require both platform keys. Keep tracing off for sensitive content.
-- With a local Ollama endpoint from the Mac host, set `LLM_BASE_URL=http://127.0.0.1:11434/v1`, `LLM_API_KEY=ollama` and both model names to an installed tool-capable model. From Docker Desktop use the host address accessible from that container and verify local connectivity. Remove any competing provider key when switching endpoints.
+- Set `WEB_SEARCH_PROVIDER=wikipedia` for English Wikipedia or set `TAVILY_API_KEY` for Tavily. Langfuse callbacks require both platform keys. Keep tracing off for sensitive content.
+- With a local Ollama endpoint from the Mac host, set `LLM_BASE_URL=http://127.0.0.1:11434/v1`, `LLM_API_KEY=ollama` with separate installed actor and judge names. Inside Docker Desktop use `http://host.docker.internal:11434/v1`. Remove any competing provider key when switching endpoints.
 
 ```bash
 docker compose up --build
@@ -49,7 +63,7 @@ Without Docker, scripts read exported environment variables. The Python modules 
 flowchart TD
   A[Customer token and message] --> B[Verify role and thread owner]
   B --> C[prepare · summarize if needed]
-  C --> D[agent · profile and memory]
+  C --> D[agent · classify intent or use the tool loop]
   D -->|final response| E[END]
   D -->|tool calls| F[tools · Pydantic validation]
   F -->|validation error| D
@@ -75,9 +89,11 @@ flowchart TD
 | `cancel_order` | Cancel a placed order and simulate prepaid credit |
 | `request_refund` | Validate product lines, store a quote and optionally wait for review |
 | `search_policies` | Retrieve up to four policy sections by reciprocal rank fusion |
-| `web_search` | Optional Tavily search for general questions |
+| `web_search` | Explicit public queries via Tavily or English Wikipedia |
 | `escalate_to_human` | Open a categorized ticket |
 | `remember_preference` | Store one allowed preference by customer ID |
+
+In live mode [the planner](app/planning.py) asks the model for a validated intent on routine requests. Python resolves the order and affected line against the signed-in account. Policy replies quote the first fused passage with its source. Refund replies use the service receipt. Complex requests can enter the model’s tool loop. An unconfirmed refund from that loop cannot bypass item resolution. The guided refund path handles one named item and one explicit order per request. If the choice or quantity is unclear, restate the complete request. A preference saved in Redis can carry to another thread.
 
 The agent node handles explicit English reports of illness after consumption with a rule that requests a food-safety ticket before model inference. The tool still validates arguments. The support number is fictional. This narrow safeguard can miss rephrased reports or flag ambiguous wording.
 
@@ -103,9 +119,17 @@ docker compose -p agentdesk_verify -f compose.verify.yml down
 
 Use fresh verification containers for each run. The retrieval benchmark is read-only and expects a populated `policy_chunks` table. When the main stack is running, `docker compose exec -T app python -m eval.retrieval` also works.
 
+## Verify the saved evaluation
+
+```bash
+python -m scripts.check_results
+```
+
+This recomputes the headline numbers from all 120 saved rows, including the nearest-rank p95 over individual turns. It requires only Python. See the [test report](docs/RESULTS.md) for model versions, coverage, limitations and the earlier baseline.
+
 ## Evaluate the live model
 
-Run from a shell with provider variables exported or use `docker compose exec app` before the Python command. The runner always constructs a live model, including when the console is in rehearsal mode. These calls may consume paid tokens. `--no-judge` skips only the second model call for scoring.
+Run from a shell with provider variables exported or use `docker compose exec app` before the Python command. The runner always constructs a live model, including when the console is in rehearsal mode. These calls may consume paid tokens. `--no-judge` skips only the separate scoring pass.
 
 ```bash
 python -m eval.run_eval --tag smoke --only order_status,refund_auto --limit 3 --no-judge
@@ -113,9 +137,9 @@ python -m eval.run_eval --tag baseline
 python -m eval.run_eval --tag revision --compare baseline
 ```
 
-The 120 cases span 12 categories. Each gets a copy of a temporary SQLite seed, an in-memory graph and isolated preferences. Policy search uses the in-memory store, and outbound Tavily is disabled. The live report measures the model and tool workflow. The Postgres ranking and restart tests are separate. See [results](docs/RESULTS.md) for the evidence and limitations.
+The 120 cases span 12 categories. Each gets a copy of a temporary SQLite seed, an in-memory graph and isolated preferences. Policy search uses the in-memory store, and outbound web search is disabled. The live report measures the model and tool workflow. The Postgres ranking and restart tests are separate. See [results](docs/RESULTS.md) for the evidence and limitations.
 
-Progress is written to `eval/results/<tag>.progress.jsonl`. The final JSON contains per-case failures, replies, calls, task success, scenario-level tool accuracy, faithfulness ratings and coverage, token usage and turn p50/p95. Use a fresh tag for each run. Empty judge results are excluded from the mean. CI runs offline tests and a container-backed checkpoint restart with hash embeddings. When a provider secret is configured, it runs the live evaluation with a task-success threshold of 80%. A threshold is a target.
+Progress is written to `eval/results/<tag>.progress.jsonl`. The final JSON contains per-case failures, replies, calls, task success, scenario-level tool accuracy, faithfulness ratings and coverage, token usage and turn p50/p95. Use a fresh tag for each run. Empty judge results are excluded from the mean. CI runs offline tests and a container-backed checkpoint restart with hash embeddings. With a provider secret, pull requests also run the live evaluation against a task-success threshold of 80%. The provider key is scoped to that step. Push checks run offline tests and verify the saved report without paid inference.
 
 ## API reference
 
